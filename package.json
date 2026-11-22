@@ -19,9 +19,9 @@
     "protocol:check": "tmpdir=$(mktemp -d) && trap 'rm -rf \"$tmpdir\"' EXIT && cp -R src/codex/generated/. \"$tmpdir\" && bun run protocol:generate && diff -ru \"$tmpdir\" src/codex/generated"
   },
   "dependencies": {
-    "@hono/node-server": "2.1.9",
-    "@openai/codex": "0.170.0",
-    "hono": "4.13.19",
+    "@hono/node-server": "2.1.11",
+    "@openai/codex": "0.171.0",
+    "hono": "4.13.20",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -32,7 +32,7 @@
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
-    "@testing-library/user-event": "14.6.12",
+    "@testing-library/user-event": "14.6.13",
     "@types/node": "26.6.6",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
@@ -42,12 +42,12 @@
     "clsx": "2.1.1",
     "jsdom": "31.0.1",
     "npm-check-updates": "23.1.1",
-    "openai": "7.59.0",
+    "openai": "7.62.0",
     "radix-ui": "1.8.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "shadcn": "4.23.0",
-    "tailwind-merge": "3.7.0",
+    "tailwind-merge": "3.7.1",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite": "8.3.8",
