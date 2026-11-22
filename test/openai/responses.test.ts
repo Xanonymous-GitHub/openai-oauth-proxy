@@ -1260,6 +1260,92 @@ describe("POST /v1/responses", () => {
     expect(fixture.host.turnStart).toHaveBeenCalledOnce();
   });
 
+  it("forwards a client-added function call during a store=false continuation", async () => {
+    const fixture = createToolFixture();
+    const respond = vi.fn(() => fixture.complete("extra call seen"));
+    vi.mocked(fixture.host.turnStart).mockImplementationOnce(async () => {
+      fixture.tools.push({
+        generation: 1,
+        id: "rpc-extra",
+        params: {
+          threadId: "thread-1",
+          turnId: "turn-1",
+          callId: "internal-extra",
+          namespace: null,
+          tool: "lookup",
+          arguments: {},
+        },
+        respond,
+        reject: vi.fn(),
+      });
+      return { turn: fakeTurn() };
+    });
+    const tools = [
+      { type: "function" as const, name: "lookup", parameters: {} },
+    ];
+    const first = await postResponse(fixture.app, {
+      model: "gpt-5.4",
+      input: "lookup",
+      store: false,
+      tools,
+    });
+    const firstBody = (await first.json()) as {
+      output: Array<{ call_id: string }>;
+    };
+    const issuedCallId = firstBody.output[0]?.call_id ?? "missing";
+
+    // Hermes-style history: the client appends a call the proxy never issued.
+    const completed = await postResponse(fixture.app, {
+      model: "gpt-5.4",
+      store: false,
+      tools,
+      input: [
+        { role: "user", content: "lookup" },
+        {
+          type: "function_call",
+          call_id: issuedCallId,
+          name: "lookup",
+          arguments: "{}",
+        },
+        {
+          type: "function_call",
+          call_id: "call_7c4164bbc25f",
+          name: "lookup",
+          arguments: '{"extra":true}',
+        },
+        {
+          type: "function_call_output",
+          call_id: issuedCallId,
+          output: "issued output",
+        },
+        {
+          type: "function_call_output",
+          call_id: "call_7c4164bbc25f",
+          output: "client output",
+        },
+      ],
+    });
+
+    expect(completed.status).toBe(200);
+    expect(await completed.json()).toMatchObject({
+      output: [{ content: [{ text: "extra call seen" }] }],
+    });
+    expect(respond).toHaveBeenCalledOnce();
+    expect(respond).toHaveBeenCalledWith({
+      success: true,
+      contentItems: [
+        { type: "inputText", text: "issued output" },
+        {
+          type: "inputText",
+          text: expect.stringContaining(
+            'lookup({"extra":true})\nOutput:\nclient output',
+          ),
+        },
+      ],
+    });
+    expect(fixture.host.turnStart).toHaveBeenCalledOnce();
+  });
+
   it("continues multi-round store=false tool calls by trailing call IDs", async () => {
     const fixture = createToolFixture();
     const secondRespond = vi.fn(() => fixture.complete("stateless complete"));

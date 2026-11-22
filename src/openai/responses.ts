@@ -16,6 +16,7 @@ import { writeSSEWithSignal } from "../http/sse.js";
 import type { Permit, TurnCapacity } from "../operations/capacity.js";
 import type { AdmittedTurn, TurnDrainRegistry } from "../operations/drain.js";
 import type { ObserveRequest } from "../operations/telemetry.js";
+import type { ToolResultInput } from "../tools/bridge.js";
 import type {
   ProxyStreamEvent,
   ReasoningSummaryItem,
@@ -594,13 +595,27 @@ function assertOrdinaryRequest(request: ResponsesRequest): void {
   }
 }
 
-function functionOutputs(request: ResponsesRequest) {
+function functionOutputs(request: ResponsesRequest): ToolResultInput[] {
   if (!Array.isArray(request.input)) return [];
-  const outputs: Array<{ callId: string; output: string }> = [];
+  const declaredCalls = new Map<string, { name: string; arguments: string }>();
+  for (const item of request.input) {
+    if (!("role" in item) && item.type === "function_call") {
+      declaredCalls.set(item.call_id, {
+        name: item.name,
+        arguments: item.arguments,
+      });
+    }
+  }
+  const outputs: ToolResultInput[] = [];
   for (let index = request.input.length - 1; index >= 0; index -= 1) {
     const item = request.input[index];
     if (!item || "role" in item || item.type !== "function_call_output") break;
-    outputs.unshift({ callId: item.call_id, output: item.output });
+    const call = declaredCalls.get(item.call_id);
+    outputs.unshift({
+      callId: item.call_id,
+      output: item.output,
+      ...(call === undefined ? {} : { call }),
+    });
   }
   return outputs;
 }

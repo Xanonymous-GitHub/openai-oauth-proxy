@@ -616,6 +616,91 @@ describe("ToolBridge", () => {
     expect(second.respond).toHaveBeenCalledOnce();
   });
 
+  it("forwards client-added calls as extra text beside real outputs", async () => {
+    for (const kind of ["chat", "responses"] as const) {
+      const { bridge } = createBridge();
+      const turn = context({ kind });
+      const call = serverCall("rpc-1", "lookup");
+      const external = bridge.register(call, turn);
+
+      await expect(
+        bridge.continue({
+          kind,
+          toolFingerprint: "tools-v1",
+          results: [
+            { callId: external.id, output: "real" },
+            {
+              callId: "call_7c4164bbc25f",
+              output: "client result",
+              call: { name: "tool_call", arguments: '{"calls":[]}' },
+            },
+          ],
+        }),
+      ).resolves.toMatchObject({ type: "continued" });
+
+      expect(call.respond).toHaveBeenCalledOnce();
+      expect(call.respond).toHaveBeenCalledWith({
+        success: true,
+        contentItems: [
+          { type: "inputText", text: "real" },
+          {
+            type: "inputText",
+            text: expect.stringContaining(
+              'tool_call({"calls":[]})\nOutput:\nclient result',
+            ),
+          },
+        ],
+      });
+    }
+  });
+
+  it("does not treat client-added calls as pending outputs", async () => {
+    const { bridge } = createBridge();
+    const turn = context();
+    const first = serverCall("rpc-1", "first");
+    const second = serverCall("rpc-2", "second");
+    const externalFirst = bridge.register(first, turn);
+    const externalSecond = bridge.register(second, turn);
+    const clientCall = {
+      callId: "call_7c4164bbc25f",
+      output: "client result",
+      call: { name: "tool_call", arguments: "{}" },
+    };
+
+    // A client-added call never stands in for a missing real output.
+    await expect(
+      bridge.continue({
+        kind: "chat",
+        toolFingerprint: "tools-v1",
+        results: [{ callId: externalFirst.id, output: "one" }, clientCall],
+      }),
+    ).resolves.toEqual({
+      type: "incomplete",
+      missingCallIds: [externalSecond.id],
+    });
+    // Without any real output the extra call stays an unknown call.
+    await expect(
+      bridge.continue({
+        kind: "chat",
+        toolFingerprint: "tools-v1",
+        results: [clientCall],
+      }),
+    ).rejects.toMatchObject({ status: 400, code: "unknown_tool_call" });
+    // An output without a declared call is still rejected, not forwarded.
+    await expect(
+      bridge.continue({
+        kind: "chat",
+        toolFingerprint: "tools-v1",
+        results: [
+          { callId: externalFirst.id, output: "one" },
+          { callId: "call_unknown", output: "mystery" },
+        ],
+      }),
+    ).rejects.toMatchObject({ status: 400, code: "unknown_tool_call" });
+    expect(first.respond).not.toHaveBeenCalled();
+    expect(second.respond).not.toHaveBeenCalled();
+  });
+
   it("sanitizes failed client tool results", async () => {
     const { bridge } = createBridge();
     const turn = context();

@@ -7,6 +7,7 @@ import { writeSSEWithSignal } from "../http/sse.js";
 import type { TurnCapacity } from "../operations/capacity.js";
 import type { AdmittedTurn, TurnDrainRegistry } from "../operations/drain.js";
 import type { ObserveRequest } from "../operations/telemetry.js";
+import type { ToolResultInput } from "../tools/bridge.js";
 import type {
   ProxyStreamEvent,
   TokenUsage,
@@ -113,17 +114,31 @@ function assertCompleteToolHistory(messages: readonly ChatMessage[]): void {
   }
 }
 
-function toolOutputs(messages: readonly ChatMessage[]) {
+function toolOutputs(messages: readonly ChatMessage[]): ToolResultInput[] {
+  const declaredCalls = new Map<string, { name: string; arguments: string }>();
+  for (const message of messages) {
+    if (message.role !== "assistant") continue;
+    for (const call of message.tool_calls ?? []) {
+      declaredCalls.set(call.id, {
+        name: call.function.name,
+        arguments: call.function.arguments,
+      });
+    }
+  }
   const trailing: Array<Extract<ChatMessage, { role: "tool" }>> = [];
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
     if (message?.role !== "tool") break;
     trailing.push(message);
   }
-  return trailing.reverse().map((message) => ({
-    callId: message.tool_call_id,
-    output: message.content,
-  }));
+  return trailing.reverse().map((message) => {
+    const call = declaredCalls.get(message.tool_call_id);
+    return {
+      callId: message.tool_call_id,
+      output: message.content,
+      ...(call === undefined ? {} : { call }),
+    };
+  });
 }
 
 function imageParts(messages: readonly ChatMessage[]) {

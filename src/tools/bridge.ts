@@ -64,6 +64,10 @@ export interface ToolResultInput {
   callId: string;
   output: string;
   success?: boolean;
+  /** The function call the client declared for this output, when it sent one. */
+  call?: { name: string; arguments: string };
+  /** Client-added calls forwarded to the model as extra text with this output. */
+  supplements?: string[];
 }
 
 export interface ToolContinuationRequest {
@@ -413,10 +417,10 @@ export class ToolBridge {
     }
   }
 
-  async continue(request: ToolContinuationRequest): Promise<ToolContinuation> {
+  async continue(incoming: ToolContinuationRequest): Promise<ToolContinuation> {
     this.pruneLost(this.#now());
     const duplicate = new Set<string>();
-    for (const result of request.results) {
+    for (const result of incoming.results) {
       if (duplicate.has(result.callId)) {
         throw ProxyError.public(
           400,
@@ -427,6 +431,7 @@ export class ToolBridge {
       }
       duplicate.add(result.callId);
     }
+    const request = this.separateClientCalls(incoming);
 
     const activeChatContinuation = this.findActiveChatContinuation(request);
     if (activeChatContinuation) {
@@ -584,6 +589,10 @@ export class ToolBridge {
               type: "inputText",
               text: result.success === false ? FAILED_TOOL_TEXT : result.output,
             },
+            ...(result.supplements ?? []).map((text) => ({
+              type: "inputText" as const,
+              text,
+            })),
           ],
         });
         turn.calls.delete(result.callId);
@@ -617,6 +626,38 @@ export class ToolBridge {
             ? {}
             : { finish: turn.context.finish }),
         };
+  }
+
+  // A client may append function calls of its own, with outputs, beside the
+  // calls this proxy issued. Codex can only resume the calls it asked for, so
+  // those extra calls reach the model as additional text on a real output.
+  // Requests without a real output keep failing as unknown calls.
+  private separateClientCalls(
+    request: ToolContinuationRequest,
+  ): ToolContinuationRequest {
+    const own: ToolResultInput[] = [];
+    const supplements: string[] = [];
+    for (const result of request.results) {
+      if (
+        result.call !== undefined &&
+        externalGeneration(result.callId) === undefined
+      ) {
+        supplements.push(
+          `Additional tool call made by the client (not requested by you): ${result.call.name}(${result.call.arguments})\nOutput:\n${result.output}`,
+        );
+      } else {
+        own.push(result);
+      }
+    }
+    const last = own.at(-1);
+    if (supplements.length === 0 || last === undefined) return request;
+    return {
+      ...request,
+      results: [
+        ...own.slice(0, -1),
+        { ...last, supplements: [...(last.supplements ?? []), ...supplements] },
+      ],
+    };
   }
 
   private validateContinuationConfiguration(
