@@ -133,7 +133,7 @@ it("uses the central dispatcher for account notifications and only consumes even
   fixture.events.push({
     generation: 1,
     method: "account/updated",
-    params: { authMode: "chatgpt", planType: "pro" },
+    params: { authMode: "chatgpt", planType: "pro", reason: null },
   });
   await flush();
 
@@ -233,7 +233,7 @@ it("re-reads a new generation and ignores stale notifications and reads", async 
   fixture.events.push({
     generation: 1,
     method: "account/updated",
-    params: { authMode: null, planType: null },
+    params: { authMode: null, planType: null, reason: null },
   });
   await flush();
   expect(accountRead).toHaveBeenCalledTimes(2);
@@ -365,7 +365,7 @@ it("does not let account updates start reads while logout is active", async () =
   fixture.events.push({
     generation: 1,
     method: "account/updated",
-    params: { authMode: "chatgpt", planType: "plus" },
+    params: { authMode: "chatgpt", planType: "plus", reason: null },
   });
   fixture.events.push({
     generation: 1,
@@ -431,7 +431,7 @@ it("keeps successful logout authoritative over forced and notification reads", a
   fixture.events.push({
     generation: 1,
     method: "account/updated",
-    params: { authMode: "chatgpt", planType: "plus" },
+    params: { authMode: "chatgpt", planType: "plus", reason: null },
   });
   await flush();
   resolveLogout();
