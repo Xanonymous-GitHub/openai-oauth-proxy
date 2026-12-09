@@ -1913,7 +1913,7 @@
           "type": "object"
         },
         {
-          "description": "Review the idle thread's final injected exec_command without executing it.",
+          "description": "Assess a supplied tool call against an idle thread's history without executing it.",
           "properties": {
             "id": {
               "$ref": "#/definitions/v2/RequestId"
@@ -4188,6 +4188,53 @@
             },
             "method": {
               "enum": [
+                "account/voiceSettings/read"
+              ],
+              "title": "Account/voiceSettings/readRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "id",
+            "method"
+          ],
+          "title": "Account/voiceSettings/readRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "enum": [
+                "account/voiceSettings/write"
+              ],
+              "title": "Account/voiceSettings/writeRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/AccountVoiceSettingsWriteParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "Account/voiceSettings/writeRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "enum": [
                 "account/workspaceMessages/read"
               ],
               "title": "Account/workspaceMessages/readRequestMethod",
@@ -5038,6 +5085,24 @@
       "title": "CommandExecutionRequestApprovalResponse",
       "type": "object"
     },
+    "DynamicToolCallContentItems": {
+      "properties": {
+        "contentItems": {
+          "items": {
+            "$ref": "#/definitions/v2/DynamicToolCallOutputContentItem"
+          },
+          "type": "array"
+        },
+        "success": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "contentItems",
+        "success"
+      ],
+      "type": "object"
+    },
     "DynamicToolCallParams": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "properties": {
@@ -5050,6 +5115,17 @@
             "string",
             "null"
           ]
+        },
+        "supportedResultFormat": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/DynamicToolResultFormat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional response format supported by the runtime serving this call."
         },
         "threadId": {
           "type": "string"
@@ -5073,23 +5149,68 @@
     },
     "DynamicToolCallResponse": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "properties": {
-        "contentItems": {
-          "items": {
-            "$ref": "#/definitions/v2/DynamicToolCallOutputContentItem"
-          },
-          "type": "array"
+      "anyOf": [
+        {
+          "$ref": "#/definitions/DynamicToolCallContentItems"
         },
-        "success": {
-          "type": "boolean"
+        {
+          "properties": {
+            "structuredContent": true,
+            "success": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "structuredContent",
+            "success"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "errorMessage": {
+              "type": "string"
+            },
+            "success": {
+              "const": false,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "errorMessage",
+            "success"
+          ],
+          "type": "object"
         }
-      },
-      "required": [
-        "contentItems",
-        "success"
       ],
-      "title": "DynamicToolCallResponse",
-      "type": "object"
+      "description": "A dynamic tool reply carrying content items, structured JSON, or an error message.",
+      "oneOf": [
+        {
+          "required": [
+            "contentItems"
+          ],
+          "title": "ContentItemsDynamicToolCallResponse"
+        },
+        {
+          "required": [
+            "structuredContent"
+          ],
+          "title": "StructuredContentDynamicToolCallResponse"
+        },
+        {
+          "required": [
+            "errorMessage"
+          ],
+          "title": "ErrorMessageDynamicToolCallResponse"
+        }
+      ],
+      "title": "DynamicToolCallResult"
+    },
+    "DynamicToolResultFormat": {
+      "enum": [
+        "structuredContent"
+      ],
+      "type": "string"
     },
     "ExecCommandApprovalParams": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -9446,6 +9567,59 @@
         ],
         "type": "string"
       },
+      "AccountVoiceOption": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "voice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "voice"
+        ],
+        "type": "object"
+      },
+      "AccountVoiceSettingsReadResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "selected": {
+            "type": "string"
+          },
+          "voices": {
+            "items": {
+              "$ref": "#/definitions/v2/AccountVoiceOption"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "selected",
+          "voices"
+        ],
+        "title": "AccountVoiceSettingsReadResponse",
+        "type": "object"
+      },
+      "AccountVoiceSettingsWriteParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "voice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "voice"
+        ],
+        "title": "AccountVoiceSettingsWriteParams",
+        "type": "object"
+      },
+      "AccountVoiceSettingsWriteResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "AccountVoiceSettingsWriteResponse",
+        "type": "object"
+      },
       "ActivePermissionProfile": {
         "properties": {
           "extends": {
@@ -9747,6 +9921,15 @@
           },
           "moderated": {
             "type": "boolean"
+          },
+          "promptWellbeingResults": {
+            "items": {
+              "$ref": "#/definitions/v2/PromptWellbeingResult"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -10615,6 +10798,16 @@
               }
             ]
           },
+          "approvals_reviewer": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/v2/ApprovalsReviewer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "enabled": {
             "type": [
               "boolean",
@@ -10977,6 +11170,17 @@
               "profile": {
                 "type": "string"
               },
+              "providerId": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/v2/BedrockProviderId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Defaults to Amazon Bedrock Mantle when omitted."
+              },
               "region": {
                 "type": "string"
               },
@@ -10998,6 +11202,17 @@
           },
           {
             "properties": {
+              "providerId": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/v2/BedrockProviderId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Defaults to Amazon Bedrock Mantle when omitted."
+              },
               "region": {
                 "type": "string"
               },
@@ -11392,6 +11607,9 @@
               "contextWindowExceeded",
               "sessionBudgetExceeded",
               "usageLimitExceeded",
+              "apiKeySpendLimitExceeded",
+              "projectSpendLimitExceeded",
+              "organizationSpendLimitExceeded",
               "rateLimitExceeded",
               "flexUnavailable",
               "serverOverloaded",
@@ -12407,17 +12625,6 @@
               }
             ]
           },
-          "client_search_provider": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/v2/WebSearchProvider"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Effective tools.client_search_provider hint. Model-selected providers take precedence."
-          },
           "compact_prompt": {
             "type": [
               "string",
@@ -13267,6 +13474,13 @@
         ],
         "type": "object"
       },
+      "ConfiguredHookFailurePolicy": {
+        "enum": [
+          "continue",
+          "block"
+        ],
+        "type": "string"
+      },
       "ConfiguredHookHandler": {
         "oneOf": [
           {
@@ -13290,6 +13504,16 @@
                 "type": [
                   "string",
                   "null"
+                ]
+              },
+              "onFailure": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/v2/ConfiguredHookFailurePolicy"
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "statusMessage": {
@@ -13324,9 +13548,28 @@
           },
           {
             "properties": {
+              "additionalContextLimit": {
+                "description": "Approximate token threshold for spilling plaintext `additionalContext` to disk. Defaults to 2,500. For MCP hooks, `0` and values above 10,000 trigger a warning and use 10,000. Command hooks can disable spilling with `0` or set a higher threshold. The MCP ceiling mirrors the current default tool-output budget and may change in the future. Encrypted hook output has a separate byte limit.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
               "input": {
                 "additionalProperties": true,
                 "type": "object"
+              },
+              "onFailure": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/v2/ConfiguredHookFailurePolicy"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "server": {
                 "type": "string"
@@ -13860,6 +14103,16 @@
           "standard",
           "daybreakBlue",
           "daybreakRed"
+        ],
+        "type": "string"
+      },
+      "DaybreakAvailability": {
+        "description": "Server-resolved Daybreak availability for this caller and model.",
+        "enum": [
+          "available",
+          "enrollmentRequired",
+          "unavailableForModel",
+          "default"
         ],
         "type": "string"
       },
@@ -15599,6 +15852,15 @@
             "description": "File modification time in Unix milliseconds when available, otherwise `0`.",
             "format": "int64",
             "type": "integer"
+          },
+          "sizeBytes": {
+            "description": "Size in bytes if the path resolves to a regular file, otherwise null. Older servers omit this field.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -16095,7 +16357,7 @@
         "type": "object"
       },
       "GatewayOAuthLoginParams": {
-        "description": "Authorize a configured provider without changing the default or any thread's provider.",
+        "description": "Authorize a configured service without changing the selected model provider.",
         "properties": {
           "deviceAuth": {
             "description": "Select device authorization when the server advertises support for it.",
@@ -16107,6 +16369,17 @@
               "string",
               "null"
             ]
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/v2/GatewayOAuthTarget"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Available only on `--startup-oauth`. Mutually exclusive with `modelProvider`."
           }
         },
         "type": "object"
@@ -16213,6 +16486,26 @@
           "failed"
         ],
         "type": "string"
+      },
+      "GatewayOAuthTarget": {
+        "description": "An explicit service to authorize instead of the selected model provider.",
+        "oneOf": [
+          {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "configServer"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "title": "ConfigServerGatewayOAuthTarget",
+            "type": "object"
+          }
+        ]
       },
       "GcpProviderId": {
         "enum": [
@@ -16785,6 +17078,73 @@
         ],
         "type": "string"
       },
+      "GuardianRootEvidence": {
+        "additionalProperties": false,
+        "description": "Parent evidence is scoped to this review. Inject the worker history with thread/inject_items.",
+        "properties": {
+          "messages": {
+            "description": "Bounded parent messages in recorded order.",
+            "items": {
+              "$ref": "#/definitions/v2/GuardianRootEvidenceMessage"
+            },
+            "type": "array"
+          },
+          "missingAssistantContext": {
+            "type": "boolean"
+          },
+          "missingUserInstructions": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "messages",
+          "missingAssistantContext",
+          "missingUserInstructions"
+        ],
+        "type": "object"
+      },
+      "GuardianRootEvidenceMessage": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "role": {
+                "enum": [
+                  "user"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "role",
+              "text"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "role": {
+                "enum": [
+                  "assistant"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "role",
+              "text"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "GuardianUserAuthorization": {
         "description": "[UNSTABLE] Authorization level assigned by approval auto-review.",
         "enum": [
@@ -16973,7 +17333,7 @@
         ],
         "properties": {
           "additionalContextLimit": {
-            "description": "Configured `additionalContext` spill threshold. `null` uses 2,500 tokens; `0` disables spilling.",
+            "description": "Configured `additionalContext` spill threshold. `null` uses 2,500 approximate tokens. Only command hooks support `0` (no spill) or values above 10,000.",
             "format": "uint",
             "minimum": 0,
             "type": [
@@ -17622,6 +17982,13 @@
       "ListMcpServerStatusParams": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "properties": {
+          "connectorId": {
+            "description": "Return only tools whose `_meta.connector_id` or `_meta.connectorId` equals this ID. Selected servers with no matching tools still appear on the page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "cursor": {
             "description": "Opaque pagination cursor returned by a previous call.",
             "type": [
@@ -17872,6 +18239,17 @@
               "apiKey": {
                 "type": "string"
               },
+              "providerId": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/v2/BedrockProviderId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Defaults to Amazon Bedrock Mantle when omitted."
+              },
               "region": {
                 "type": "string"
               },
@@ -17896,6 +18274,17 @@
             "properties": {
               "accessKeyId": {
                 "type": "string"
+              },
+              "providerId": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/v2/BedrockProviderId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Defaults to Amazon Bedrock Mantle when omitted."
               },
               "region": {
                 "type": "string"
@@ -18856,6 +19245,15 @@
       "McpServerStatusUpdatedNotification": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "properties": {
+          "durationMs": {
+            "description": "Elapsed startup time for a measured attempt. Older servers omit this field.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "environmentId": {
             "description": "Registration scope, not necessarily the server's execution environment.",
             "type": [
@@ -19446,7 +19844,7 @@
         "type": "object"
       },
       "ModelAccessPrograms": {
-        "description": "Caller-specific explicit access programs advertised by model discovery.",
+        "description": "Caller-specific access programs and Daybreak availability from model discovery.",
         "properties": {
           "cyber": {
             "description": "Accepted explicit selections.",
@@ -19454,6 +19852,15 @@
               "$ref": "#/definitions/v2/CyberAccessProgram"
             },
             "type": "array"
+          },
+          "daybreakAvailability": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/v2/DaybreakAvailability"
+              }
+            ],
+            "default": "default",
+            "description": "Server-resolved Daybreak availability for this caller and model."
           }
         },
         "required": [
@@ -22769,6 +23176,33 @@
           "project"
         ],
         "title": "ProjectUpdateResponse",
+        "type": "object"
+      },
+      "PromptWellbeingResult": {
+        "description": "Wellbeing results for a single scored input item.",
+        "properties": {
+          "inputItemId": {
+            "type": "string"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "scores": {
+            "additionalProperties": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "inputItemId",
+          "labels",
+          "scores"
+        ],
         "type": "object"
       },
       "ProviderSettings": {
@@ -26130,6 +26564,28 @@
         ],
         "type": "object"
       },
+      "StartupGatewayOAuthChangedNotification": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "description": "Browser handoff on the dedicated `--startup-oauth` connection.",
+        "properties": {
+          "authUrl": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/definitions/v2/GatewayOAuthStatus"
+          },
+          "target": {
+            "$ref": "#/definitions/v2/GatewayOAuthTarget"
+          }
+        },
+        "required": [
+          "authUrl",
+          "status",
+          "target"
+        ],
+        "title": "StartupGatewayOAuthChangedNotification",
+        "type": "object"
+      },
       "StrictReviewRequiredNotification": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "properties": {
@@ -26386,6 +26842,13 @@
           },
           "daybreakEnabled": {
             "description": "Saved Daybreak choice, independent of turn execution. Null if unset.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "daybreakProgramPropagationEnrolled": {
+            "description": "Whether the live thread joined the Daybreak propagation experiment at startup. Null when only stored metadata is available. Older servers can omit this field.",
             "type": [
               "boolean",
               "null"
@@ -27161,6 +27624,16 @@
       "ThreadDeleteParams": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "properties": {
+          "savedSideChatIds": {
+            "description": "Verified saved TUI side chats to include in the same deletion.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "threadId": {
             "type": "string"
           }
@@ -27726,14 +28199,34 @@
       },
       "ThreadGuardianReviewParams": {
         "$schema": "http://json-schema.org/draft-07/schema#",
-        "description": "Calling `thread/guardianReview` subscribes the connection to the thread. The subscription remains after the review completes, keeping the thread loaded until the client calls `thread/unsubscribe` or disconnects. Sequential calls on the same loaded thread can reuse Guardian history across direct reviews and live approvals. The reviewer keeps a separate conversation from the actor and follows the parent thread's normal persistence settings. A retry evaluates the final call again under the current policy.",
+        "description": "Calling `thread/guardianReview` subscribes the connection to the thread. The subscription remains after the review completes, keeping the thread loaded until the client calls `thread/unsubscribe` or disconnects. Sequential calls on the same loaded thread can reuse Guardian history across direct reviews and live approvals. The reviewer keeps a separate conversation from the actor and follows the parent thread's normal persistence settings. A retry evaluates the supplied call again under the current policy.",
         "properties": {
+          "rootEvidence": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/v2/GuardianRootEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Supply parent evidence for the injected worker history on an ephemeral thread."
+          },
           "threadId": {
             "type": "string"
+          },
+          "toolCall": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/v2/ResponseItem"
+              }
+            ],
+            "description": "A plaintext Responses API function_call or custom_tool_call to assess against the idle thread's history. The call is neither appended nor executed."
           }
         },
         "required": [
-          "threadId"
+          "threadId",
+          "toolCall"
         ],
         "title": "ThreadGuardianReviewParams",
         "type": "object"
@@ -27742,21 +28235,18 @@
         "$schema": "http://json-schema.org/draft-07/schema#",
         "properties": {
           "assessment": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/v2/ThreadGuardianAssessment"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null when current policy or a remembered approval skips review."
+            "$ref": "#/definitions/v2/ThreadGuardianAssessment"
           },
           "callId": {
             "type": "string"
+          },
+          "usedRootEvidence": {
+            "description": "True if Codex used the supplied root evidence.",
+            "type": "boolean"
           }
         },
         "required": [
+          "assessment",
           "callId"
         ],
         "title": "ThreadGuardianReviewResponse",
@@ -28644,6 +29134,11 @@
               },
               "id": {
                 "type": "string"
+              },
+              "imageMetadata": {
+                "additionalProperties": true,
+                "description": "Per-image metadata selected by the backend for the receiving surface.",
+                "type": "object"
               },
               "inputImages": {
                 "description": "Observed local inputs for a completed generation, absent on older items.",
@@ -30207,7 +30702,7 @@
         "type": "object"
       },
       "ThreadRealtimeFrameChannels": {
-        "description": "A frame holds one or more payloads, at most one per channel. They share one ID, observation time, and seal. V1 requires its only channel, `voice_transcript`.",
+        "description": "A frame holds one or more payloads, at most one per channel. They share one ID, observation time, and seal. Currently, `voice_transcript` is required.",
         "properties": {
           "voice_transcript": {
             "$ref": "#/definitions/v2/ThreadRealtimeVoiceTranscript"
@@ -30403,6 +30898,9 @@
               "input_item_id": {
                 "type": "string"
               },
+              "reason": {
+                "$ref": "#/definitions/v2/ThreadRealtimeSessionInputReason"
+              },
               "source_event_ids": {
                 "items": {
                   "type": "string"
@@ -30411,19 +30909,20 @@
               },
               "type": {
                 "enum": [
-                  "sessionEndInputSaved"
+                  "sessionInputSaved"
                 ],
-                "title": "SessionEndInputSavedThreadRealtimeItemType",
+                "title": "SessionInputSavedThreadRealtimeItemType",
                 "type": "string"
               }
             },
             "required": [
               "input",
               "input_item_id",
+              "reason",
               "source_event_ids",
               "type"
             ],
-            "title": "SessionEndInputSavedThreadRealtimeItem",
+            "title": "SessionInputSavedThreadRealtimeItem",
             "type": "object"
           }
         ],
@@ -30729,6 +31228,13 @@
         "title": "ThreadRealtimeSdpNotification",
         "type": "object"
       },
+      "ThreadRealtimeSessionInputReason": {
+        "enum": [
+          "chunk",
+          "sessionEnd"
+        ],
+        "type": "string"
+      },
       "ThreadRealtimeSessionOutcome": {
         "enum": [
           "ended",
@@ -30857,7 +31363,7 @@
                 "$ref": "#/definitions/v2/RealtimeOutputModality"
               }
             ],
-            "description": "Selects text or audio output for the realtime session. Transport and voice stay independent so clients can choose how they connect separately from what the model emits."
+            "description": "Selects text or audio output for the realtime session."
           },
           "prompt": {
             "type": [
@@ -30908,16 +31414,6 @@
               }
             ],
             "description": "Overrides the configured realtime protocol version for this session only."
-          },
-          "voice": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/v2/RealtimeVoice"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "voiceSessionId": {
             "description": "Client-generated identifier for the product voice session. This is distinct from `realtimeSessionId`.",
@@ -31537,6 +32033,13 @@
             "description": "Override upstream interruption on cancellation for this sample; otherwise inherit the parent.",
             "type": [
               "boolean",
+              "null"
+            ]
+          },
+          "model": {
+            "description": "Override the model for this sample. Omit or pass `null` to inherit the source thread's model.",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -32593,6 +33096,13 @@
           },
           "daybreakEnabled": {
             "description": "Initial Daybreak choice for this persistent thread. Omitted or null leaves it unset. This does not select a turn's `cyberAccessProgram` or grant access. Not supported for ephemeral threads.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "daybreakProgramPropagationEnrolled": {
+            "description": "False opts this new root out of Daybreak propagation unless managed policy requires it. Omitted, null, or true uses the configured enrollment rule.",
             "type": [
               "boolean",
               "null"
@@ -34104,7 +34614,7 @@
             "additionalProperties": {
               "$ref": "#/definitions/v2/AdditionalContextEntry"
             },
-            "description": "Optional client-provided context fragments keyed by an opaque source identifier.",
+            "description": "Client-provided context fragments keyed by an opaque source identifier. Omit this field or pass `null` to keep the current set. Pass a map to replace the set when the input is delivered, or `{}` to clear it. Clearing the set leaves previously recorded messages in the conversation history.",
             "type": [
               "object",
               "null"
@@ -34380,7 +34890,7 @@
             "additionalProperties": {
               "$ref": "#/definitions/v2/AdditionalContextEntry"
             },
-            "description": "Optional client-provided context fragments keyed by an opaque source identifier.",
+            "description": "Client-provided context fragments keyed by an opaque source identifier. Omit this field or pass `null` to keep the current set. Pass a map to replace the set when the input is delivered, or `{}` to clear it. Clearing the set leaves previously recorded messages in the conversation history.",
             "type": [
               "object",
               "null"
@@ -35191,14 +35701,6 @@
           "cached",
           "indexed",
           "live"
-        ],
-        "type": "string"
-      },
-      "WebSearchProvider": {
-        "description": "Provider preference selected by the resolved model catalog entry.",
-        "enum": [
-          "standalone",
-          "search_mcp"
         ],
         "type": "string"
       },
