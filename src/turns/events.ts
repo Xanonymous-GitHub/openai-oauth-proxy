@@ -2,6 +2,7 @@ import type { ReasoningEffort } from "../codex/generated/ReasoningEffort.js";
 import type { ReasoningSummary } from "../codex/generated/ReasoningSummary.js";
 import type { ResponseItem } from "../codex/generated/ResponseItem.js";
 import type { JsonValue } from "../codex/generated/serde_json/JsonValue.js";
+import type { CyberAccessProgram } from "../codex/generated/v2/CyberAccessProgram.js";
 import type { DynamicToolSpec } from "../codex/generated/v2/DynamicToolSpec.js";
 import type { UserInput } from "../codex/generated/v2/UserInput.js";
 import type { CodexHost, HostNotification } from "../codex/host.js";
@@ -30,6 +31,7 @@ export interface TurnCommand {
   instructions?: string;
   effort?: ReasoningEffort;
   serviceTier?: string;
+  cyberAccessProgram?: CyberAccessProgram;
   summary?: ReasoningSummary;
   includeEncryptedReasoning?: boolean;
   outputSchema?: JsonValue;

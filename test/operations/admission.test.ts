@@ -23,6 +23,7 @@ afterEach(() => {
 
 const model: ModelCapabilities = {
   id: "gpt-5.4",
+  codexModel: "gpt-5.4",
   supportsImage: false,
   supportedReasoningEfforts: ["low"],
 };

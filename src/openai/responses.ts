@@ -1343,7 +1343,10 @@ export function createResponsesHandler(
                 lastTurnId: decision.lastTurnId,
               },
       ...(decision.type === "resume" ? {} : { cwd: operationCwd }),
-      model: model.id,
+      model: model.codexModel,
+      ...(model.accessProgram === undefined
+        ? {}
+        : { cyberAccessProgram: model.accessProgram }),
       history,
       input,
       ...(request.instructions == null

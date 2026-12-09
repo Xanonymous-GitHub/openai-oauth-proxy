@@ -564,6 +564,51 @@ async function postResumedStream(
 }
 
 describe("POST /v1/responses", () => {
+  it("selects a Daybreak access program from a model alias on every turn", async () => {
+    const { app, host, invocations } = createFixture();
+    vi.mocked(host.modelList).mockResolvedValue(
+      fakeModelListResponse({
+        data: [
+          fakeModel({
+            id: "gpt-5.4",
+            availableAccessPrograms: {
+              cyber: ["daybreakBlue"],
+              daybreakAvailability: "available",
+            },
+          }),
+        ],
+      }),
+    );
+
+    const first = await postJson(app, {
+      model: "gpt-5.4@daybreak-blue",
+      input: "first",
+    });
+    await postJson(app, {
+      model: "gpt-5.4",
+      input: "standard follow-up",
+      previous_response_id: first.id,
+    });
+    const unsupported = await postResponse(app, {
+      model: "gpt-5.4@daybreak-red",
+      input: "not entitled",
+    });
+
+    expect(first.model).toBe("gpt-5.4@daybreak-blue");
+    expect(invocations.map(({ command }) => command)).toEqual([
+      expect.objectContaining({
+        model: "gpt-5.4",
+        cyberAccessProgram: "daybreakBlue",
+      }),
+      expect.not.objectContaining({ cyberAccessProgram: expect.anything() }),
+    ]);
+    expect(invocations[1]?.command.model).toBe("gpt-5.4");
+    expect(unsupported.status).toBe(404);
+    expect(await unsupported.json()).toMatchObject({
+      error: { code: "model_not_found", param: "model" },
+    });
+  });
+
   it("starts, resumes the latest response, and forks inclusively from an older response", async () => {
     const { app, invocations } = createFixture();
 

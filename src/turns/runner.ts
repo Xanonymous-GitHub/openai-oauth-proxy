@@ -645,6 +645,9 @@ export class TurnRunner {
               ? {}
               : { serviceTier: command.serviceTier }),
             ...(command.effort === undefined ? {} : { effort: command.effort }),
+            ...(command.cyberAccessProgram === undefined
+              ? {}
+              : { cyberAccessProgram: command.cyberAccessProgram }),
             ...(command.summary === undefined
               ? {}
               : { summary: command.summary }),

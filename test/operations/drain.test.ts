@@ -123,6 +123,7 @@ it("aborts a backpressured admitted stream before post-close runner work", async
       models: {
         lookup: vi.fn(async () => ({
           id: "gpt-5.4",
+          codexModel: "gpt-5.4",
           supportsImage: false,
           supportedReasoningEfforts: [],
         })),
@@ -205,6 +206,7 @@ it("settles a permanently blocked initial write within forced drain", async () =
       models: {
         lookup: vi.fn(async () => ({
           id: "gpt-5.4",
+          codexModel: "gpt-5.4",
           supportsImage: false,
           supportedReasoningEfforts: [],
         })),
@@ -320,6 +322,7 @@ it("keeps Responses admission until delayed durable cleanup completes", async ()
       models: {
         lookup: vi.fn(async () => ({
           id: "gpt-5.4",
+          codexModel: "gpt-5.4",
           supportsImage: false,
           supportedReasoningEfforts: [],
         })),

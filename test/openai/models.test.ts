@@ -296,9 +296,117 @@ it("looks up exact model capabilities without exposing App Server models", async
 
   await expect(catalog.lookup("gpt-5.4")).resolves.toEqual({
     id: "gpt-5.4",
+    codexModel: "gpt-5.4",
     supportsImage: true,
     supportedReasoningEfforts: ["low", "high"],
   });
   await expect(catalog.lookup("GPT-5.4")).resolves.toBeUndefined();
   expect(host.modelList).toHaveBeenCalledTimes(1);
+});
+
+it("lists Daybreak aliases only for access programs discovery accepts", async () => {
+  const host = createHost();
+  vi.mocked(host.modelList).mockResolvedValueOnce(
+    fakeModelListResponse({
+      data: [
+        fakeModel({
+          id: "gpt-5.5",
+          availableAccessPrograms: {
+            cyber: ["standard", "daybreakBlue", "daybreakRed", "daybreakRed"],
+            daybreakAvailability: "available",
+          },
+        }),
+        fakeModel({
+          id: "gpt-5.4",
+          availableAccessPrograms: {
+            cyber: [],
+            daybreakAvailability: "unavailableForModel",
+          },
+        }),
+        fakeModel({ id: "gpt-5.2", availableAccessPrograms: null }),
+      ],
+    }),
+  );
+
+  const response = await get(createApp(host), "/v1/models", bifrostToken);
+  const body = (await response.json()) as { data: Array<{ id: string }> };
+
+  expect(response.status).toBe(200);
+  expect(body.data.map(({ id }) => id)).toEqual([
+    "gpt-5.5",
+    "gpt-5.5@daybreak-blue",
+    "gpt-5.5@daybreak-red",
+    "gpt-5.4",
+    "gpt-5.2",
+  ]);
+});
+
+it("resolves a Daybreak alias to its Codex model and access program", async () => {
+  const host = createHost();
+  vi.mocked(host.modelList).mockResolvedValueOnce(
+    fakeModelListResponse({
+      data: [
+        fakeModel({
+          id: "gpt-5.5",
+          inputModalities: ["text"],
+          supportedReasoningEfforts: [
+            { reasoningEffort: "high", description: "Thorough" },
+          ],
+          availableAccessPrograms: {
+            cyber: ["daybreakRed"],
+            daybreakAvailability: "available",
+          },
+        }),
+      ],
+    }),
+  );
+  const catalog = new ModelCatalog(host);
+
+  await expect(catalog.lookup("gpt-5.5@daybreak-red")).resolves.toEqual({
+    id: "gpt-5.5@daybreak-red",
+    codexModel: "gpt-5.5",
+    accessProgram: "daybreakRed",
+    supportsImage: false,
+    supportedReasoningEfforts: ["high"],
+  });
+  await expect(
+    catalog.lookup("gpt-5.5@daybreak-blue"),
+  ).resolves.toBeUndefined();
+  await expect(catalog.lookup("gpt-5.5@standard")).resolves.toBeUndefined();
+});
+
+it("keeps a real model whose ID matches a Daybreak alias", async () => {
+  const host = createHost();
+  vi.mocked(host.modelList)
+    .mockResolvedValueOnce(
+      fakeModelListResponse({
+        data: [
+          fakeModel({
+            id: "gpt-5.5",
+            availableAccessPrograms: {
+              cyber: ["daybreakRed"],
+              daybreakAvailability: "available",
+            },
+          }),
+        ],
+        nextCursor: "page-2",
+      }),
+    )
+    .mockResolvedValueOnce(
+      fakeModelListResponse({
+        data: [fakeModel({ id: "gpt-5.5@daybreak-red" })],
+      }),
+    );
+  const catalog = new ModelCatalog(host);
+
+  await expect(catalog.lookup("gpt-5.5@daybreak-red")).resolves.toEqual(
+    expect.objectContaining({ codexModel: "gpt-5.5@daybreak-red" }),
+  );
+  await expect(
+    catalog.lookup("gpt-5.5@daybreak-red"),
+  ).resolves.not.toHaveProperty("accessProgram");
+  expect((await catalog.list()).data.map(({ id }) => id)).toEqual([
+    "gpt-5.5",
+    "gpt-5.5@daybreak-red",
+  ]);
 });

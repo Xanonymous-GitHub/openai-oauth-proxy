@@ -341,7 +341,10 @@ export function createChatHandler(deps: ChatHandlerDependencies): Handler {
       assertCompleteToolHistory(request.messages);
     const command: TurnCommand = {
       action: { type: "start" },
-      model: model.id,
+      model: model.codexModel,
+      ...(model.accessProgram === undefined
+        ? {}
+        : { cyberAccessProgram: model.accessProgram }),
       history: translateHistory(request.messages.slice(0, -1)),
       input:
         lastMessage?.role === "user"

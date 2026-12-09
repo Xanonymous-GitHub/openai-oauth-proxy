@@ -331,6 +331,53 @@ const ordinaryRequest = {
 };
 
 describe("POST /v1/chat/completions", () => {
+  it("runs a Daybreak alias on its Codex model and echoes the alias", async () => {
+    const { app, host } = createFixture();
+    vi.mocked(host.modelList).mockResolvedValueOnce(
+      fakeModelListResponse({
+        data: [
+          fakeModel({
+            id: "gpt-5.4",
+            availableAccessPrograms: {
+              cyber: ["daybreakRed"],
+              daybreakAvailability: "available",
+            },
+          }),
+        ],
+      }),
+    );
+
+    const response = await post(app, {
+      ...ordinaryRequest,
+      model: "gpt-5.4@daybreak-red",
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      model: "gpt-5.4@daybreak-red",
+    });
+    expect(host.threadStart).toHaveBeenCalledWith(
+      expect.objectContaining({ model: "gpt-5.4" }),
+      expect.any(AbortSignal),
+    );
+    expect(host.turnStart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model: "gpt-5.4",
+        cyberAccessProgram: "daybreakRed",
+      }),
+      expect.any(AbortSignal),
+    );
+  });
+
+  it("does not send an access program for a plain model", async () => {
+    const { app, host } = createFixture();
+
+    expect((await post(app, ordinaryRequest)).status).toBe(200);
+    expect(vi.mocked(host.turnStart).mock.calls[0]?.[0]).not.toHaveProperty(
+      "cyberAccessProgram",
+    );
+  });
+
   it("injects complete history and returns an exact ordinary completion", async () => {
     const { app, host, release } = createFixture();
     const before = Math.floor(Date.now() / 1_000);

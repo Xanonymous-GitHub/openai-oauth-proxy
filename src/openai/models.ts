@@ -1,3 +1,4 @@
+import type { CyberAccessProgram } from "../codex/generated/v2/CyberAccessProgram.js";
 import type { CodexHost } from "../codex/host.js";
 
 const CACHE_TTL_MS = 60_000;
@@ -13,7 +14,12 @@ export interface OpenAIModelList {
 }
 
 export interface ModelCapabilities {
+  /** Public OpenAI-facing ID, which can be an access-program alias. */
   readonly id: string;
+  /** App Server model ID sent to Codex. */
+  readonly codexModel: string;
+  /** Explicit turn access program selected by an alias. */
+  readonly accessProgram?: CyberAccessProgram;
   readonly supportsImage: boolean;
   readonly supportedReasoningEfforts: readonly string[];
 }
@@ -52,6 +58,33 @@ function observeAbort<T>(
       },
     );
   });
+}
+
+/** Turns `daybreakRed` into the alias suffix `daybreak-red`. */
+function accessProgramSuffix(program: CyberAccessProgram): string {
+  return program.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+}
+
+/**
+ * Adds one `<model>@<program>` alias for each explicit access program that
+ * model discovery accepts for this account. `standard` is the default
+ * treatment, so it needs no alias. Real model IDs win over aliases.
+ */
+function withAccessAliases(
+  models: Map<string, ModelCapabilities>,
+  programs: ReadonlyMap<string, readonly CyberAccessProgram[]>,
+): Map<string, ModelCapabilities> {
+  const catalog = new Map<string, ModelCapabilities>();
+  for (const model of models.values()) {
+    catalog.set(model.id, model);
+    for (const program of new Set(programs.get(model.id))) {
+      if (program === "standard") continue;
+      const id = `${model.id}@${accessProgramSuffix(program)}`;
+      if (models.has(id) || catalog.has(id)) continue;
+      catalog.set(id, { ...model, id, accessProgram: program });
+    }
+  }
+  return catalog;
 }
 
 export class ModelCatalog {
@@ -132,6 +165,7 @@ export class ModelCatalog {
     signal?: AbortSignal,
   ): Promise<Map<string, ModelCapabilities>> {
     const models = new Map<string, ModelCapabilities>();
+    const programs = new Map<string, readonly CyberAccessProgram[]>();
     const seenCursors = new Set<string>();
     let cursor: string | undefined;
 
@@ -147,14 +181,16 @@ export class ModelCatalog {
         if (model.hidden || !inputModalities.includes("text")) continue;
         models.set(model.id, {
           id: model.id,
+          codexModel: model.id,
           supportsImage: inputModalities.includes("image"),
           supportedReasoningEfforts: model.supportedReasoningEfforts.map(
             ({ reasoningEffort }) => reasoningEffort,
           ),
         });
+        programs.set(model.id, model.availableAccessPrograms?.cyber ?? []);
       }
 
-      if (page.nextCursor === null) return models;
+      if (page.nextCursor === null) return withAccessAliases(models, programs);
       if (seenCursors.has(page.nextCursor)) {
         throw new Error("Codex model pagination cursor cycle");
       }
