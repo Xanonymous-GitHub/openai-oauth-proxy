@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@hono/node-server": "2.1.11",
-    "@openai/codex": "0.174.0",
+    "@openai/codex": "0.175.0",
     "hono": "5.0.0",
     "zod": "4.6.7"
   },

@@ -1367,7 +1367,7 @@
       "type": "object"
     },
     "ApprovalsReviewer": {
-      "description": "Configures who approval requests are routed to for review. Examples include sandbox escapes, blocked network access, MCP approval prompts, and ARC escalations. Defaults to `user`. `auto_review` uses a carefully prompted subagent to gather relevant context and apply a risk-based decision framework before approving or denying the request. The legacy value `guardian_subagent` is accepted for compatibility.",
+      "description": "Configures who approval requests are routed to for review. Examples include sandbox escapes, blocked network access, MCP approval prompts, and ARC escalations. Eligible OpenAI sessions default to `auto_review`. `user` requests manual review. `auto_review` uses a carefully prompted subagent to gather relevant context and apply a risk-based decision framework before approving or denying the request. The legacy value `guardian_subagent` is accepted for compatibility.",
       "enum": [
         "user",
         "auto_review",
@@ -8818,6 +8818,11 @@
             "null"
           ]
         },
+        "allowLocal": {
+          "default": true,
+          "description": "Whether managed requirements allow local Codex sessions. Defaults to true, including when an older server omits this field.",
+          "type": "boolean"
+        },
         "allowLoginShell": {
           "type": [
             "boolean",
@@ -12301,7 +12306,7 @@
       "type": "object"
     },
     "GetAccountRateLimitsParams": {
-      "description": "Usage-read capabilities of the requesting client, never inferred from its experiment arm.",
+      "description": "Provider selection and client capabilities for an account rate-limit read.",
       "properties": {
         "excludeResetCreditDetails": {
           "description": "Skip the separate reset-credit detail lookup for background usage polls. The usage response still includes the available count; omitted/false preserves detailed reads.",
@@ -12310,6 +12315,13 @@
         "supportsLunaReserve": {
           "description": "The client supports automatic Luna Reserve fallback. For eligible ChatGPT CLI users, allow the backend to record experiment exposure after ordinary usage is blocked.",
           "type": "boolean"
+        },
+        "threadId": {
+          "description": "Use the loaded thread's provider for this account-wide read. Omit for the default provider.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "type": "object"
@@ -22321,6 +22333,26 @@
           "properties": {
             "method": {
               "enum": [
+                "thread/sample/textDelta"
+              ],
+              "title": "Thread/sample/textDeltaNotificationMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/ThreadSampleTextDeltaNotification"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "title": "Thread/sample/textDeltaNotification",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "enum": [
                 "turn/started"
               ],
               "title": "Turn/startedNotificationMethod",
@@ -24117,15 +24149,26 @@
     "SpendControlLimitSnapshot": {
       "properties": {
         "limit": {
+          "description": "Decimal amount, or \"unlimited\" when the provider has no spend cap.",
           "type": "string"
         },
         "remainingPercent": {
+          "description": "For an unlimited cap this is 100 for compatibility. Ignore it for display and warnings.",
           "format": "int32",
           "type": "integer"
         },
         "resetsAt": {
           "format": "int64",
           "type": "integer"
+        },
+        "unit": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/SpendControlUnit"
+            }
+          ],
+          "default": "credit",
+          "description": "Unit of `used` and any numeric `limit`. Older servers omit this for credits."
         },
         "used": {
           "type": "string"
@@ -24138,6 +24181,13 @@
         "used"
       ],
       "type": "object"
+    },
+    "SpendControlUnit": {
+      "enum": [
+        "credit",
+        "usd"
+      ],
+      "type": "string"
     },
     "StartupGatewayOAuthChangedNotification": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -24431,7 +24481,7 @@
         },
         "environments": {
           "default": null,
-          "description": "Current environments for a loaded thread, in priority order, primary first. `null` means the thread is not loaded or the server does not expose its selection. An empty list means no environments are selected. This does not report connection status.",
+          "description": "Current environments for a loaded thread. Only a sole selection is the default. `null` means the thread is not loaded or the server does not expose its selection. An empty list means no environments are selected. This does not report connection status.",
           "items": {
             "$ref": "#/definitions/ThreadEnvironment"
           },
@@ -29631,6 +29681,10 @@
             "null"
           ]
         },
+        "stream": {
+          "description": "Send provisional assistant text via `thread/sample/textDelta` before the RPC completes.",
+          "type": "boolean"
+        },
         "threadId": {
           "type": "string"
         },
@@ -29702,6 +29756,29 @@
         "sourceTurnId"
       ],
       "title": "ThreadSampleResponse",
+      "type": "object"
+    },
+    "ThreadSampleTextDeltaNotification": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "properties": {
+        "delta": {
+          "description": "Provisional text. The final RPC response determines whether the sample is usable.",
+          "type": "string"
+        },
+        "requestId": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/RequestId"
+            }
+          ],
+          "description": "The ID of the `thread/sample` request on this connection."
+        }
+      },
+      "required": [
+        "delta",
+        "requestId"
+      ],
+      "title": "ThreadSampleTextDeltaNotification",
       "type": "object"
     },
     "ThreadSearchCancelParams": {
@@ -30314,7 +30391,7 @@
         },
         "environments": {
           "default": null,
-          "description": "Environments configured for future turns, in priority order, primary first. `null` means the server does not expose the selection; [] means none are selected.",
+          "description": "Environments configured for future turns. Only a sole selection is the default. `null` means the server does not expose the selection; [] means none are selected.",
           "items": {
             "$ref": "#/definitions/ThreadEnvironment"
           },
@@ -30700,7 +30777,7 @@
           ]
         },
         "environments": {
-          "description": "Optional sticky environments for this thread.\n\nOmitted selects the default environment when environment access is enabled. Empty disables environment access for turns that do not provide a turn override. Non-empty selects the first environment as the current turn environment.",
+          "description": "Optional sticky environments for this thread.\n\nOmitted selects the default environment when environment access is enabled. Empty disables environment access for turns that do not provide a turn override. Only a sole selection is the default.",
           "items": {
             "$ref": "#/definitions/TurnEnvironmentParams"
           },
@@ -32274,7 +32351,7 @@
           "description": "Override the reasoning effort for this turn and subsequent turns."
         },
         "environments": {
-          "description": "Optional environments for this turn and subsequent turns.\n\nOmitted uses the thread sticky environments. Empty disables environment access for this turn. Non-empty selects the first environment as the current turn environment for this turn.",
+          "description": "Optional environments for this turn and subsequent turns.\n\nOmitted uses the thread sticky environments. Empty disables environment access for this turn. Only a sole selection is the default.",
           "items": {
             "$ref": "#/definitions/TurnEnvironmentParams"
           },

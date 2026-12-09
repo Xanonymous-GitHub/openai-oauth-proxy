@@ -61,6 +61,10 @@
         "null"
       ]
     },
+    "stream": {
+      "description": "Send provisional assistant text via `thread/sample/textDelta` before the RPC completes.",
+      "type": "boolean"
+    },
     "threadId": {
       "type": "string"
     },
