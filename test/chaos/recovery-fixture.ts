@@ -1,7 +1,6 @@
 import {
   type ChildProcess,
   type ChildProcessWithoutNullStreams,
-  execFileSync,
   spawn,
 } from "node:child_process";
 import {
@@ -261,7 +260,6 @@ export async function runRecoveryContract(
       { mode: 0o700 },
     );
     chmodSync(codexLauncher, 0o700);
-    execFileSync("bun", ["run", "build"], { stdio: "ignore" });
     const tools = [
       {
         type: "function",

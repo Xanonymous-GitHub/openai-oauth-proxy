@@ -7,6 +7,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    globalSetup: ["./test/fixtures/build-server.ts"],
     include: ["test/**/*.test.{ts,tsx}"],
     restoreMocks: true,
     testTimeout: 10_000,

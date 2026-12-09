@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import {
   chmodSync,
   mkdirSync,
@@ -69,7 +69,6 @@ export async function exerciseSecretLogContract() {
     { mode: 0o700 },
   );
   chmodSync(codexLauncher, 0o700);
-  execFileSync("bun", ["run", "build"], { stdio: "ignore" });
   const dataPort = await availablePort();
   const adminPort = await availablePort();
   let logs = "";
