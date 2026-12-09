@@ -49,11 +49,11 @@ spec:
               value: /data
             - name: CODEX_HOME
               value: /data/codex
-            - name: BIFROST_PROXY_TOKEN
+            - name: PROXY_TOKEN
               valueFrom:
                 secretKeyRef:
                   name: openai-oauth-proxy
-                  key: BIFROST_PROXY_TOKEN
+                  key: PROXY_TOKEN
             - name: METRICS_TOKEN
               valueFrom:
                 secretKeyRef:

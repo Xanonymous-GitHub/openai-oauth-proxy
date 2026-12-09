@@ -3,7 +3,7 @@ import { createDataApp } from "../../src/app.js";
 import { TurnCapacity } from "../../src/operations/capacity.js";
 import { Metrics } from "../../src/operations/metrics.js";
 
-const bifrostToken = "b".repeat(32);
+const proxyToken = "b".repeat(32);
 const metricsToken = "m".repeat(32);
 
 function createFixture(draining = false) {
@@ -20,7 +20,7 @@ function createFixture(draining = false) {
     ready: () => true,
     accountReady: () => true,
     draining: () => draining,
-    bifrostToken,
+    proxyToken,
     metricsToken,
     metrics,
     capacity,
@@ -46,7 +46,7 @@ it("assigns one stable request ID to success and error responses", async () => {
     app.request("/v1/models"),
     app.request("/v1/unknown", {
       headers: {
-        authorization: `Bearer ${bifrostToken}`,
+        authorization: `Bearer ${proxyToken}`,
         "x-request-id": "req_client_123",
       },
     }),
@@ -70,7 +70,7 @@ it("authenticates metrics separately and renders live operational state", async 
   expect(
     (
       await app.request("/metrics", {
-        headers: { authorization: `Bearer ${bifrostToken}` },
+        headers: { authorization: `Bearer ${proxyToken}` },
       })
     ).status,
   ).toBe(401);
@@ -101,7 +101,7 @@ it("authenticates metrics separately and renders live operational state", async 
 it("rejects authenticated data-plane admission while draining", async () => {
   const { app } = createFixture(true);
   const response = await app.request("/v1/models", {
-    headers: { authorization: `Bearer ${bifrostToken}` },
+    headers: { authorization: `Bearer ${proxyToken}` },
   });
 
   expect(response.status).toBe(503);

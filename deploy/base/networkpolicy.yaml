@@ -12,13 +12,10 @@ spec:
     - Ingress
     - Egress
   ingress:
+    # Allow same-namespace clients and Prometheus metrics scrapes on port 8080 only;
+    # patch in an overlay to admit cross-namespace workloads or restrict by pod label.
     - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: bifrost
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: bifrost
+        - podSelector: {}
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: monitoring

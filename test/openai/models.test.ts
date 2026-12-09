@@ -4,7 +4,7 @@ import { fakeModel, fakeModelListResponse } from "../../src/codex/fake.js";
 import type { CodexHost } from "../../src/codex/host.js";
 import { ModelCatalog } from "../../src/openai/models.js";
 
-const bifrostToken = "b".repeat(32);
+const proxyToken = "b".repeat(32);
 const metricsToken = "m".repeat(32);
 
 function createHost() {
@@ -30,7 +30,7 @@ function createApp(host: CodexHost) {
     ready: () => true,
     accountReady: () => true,
     draining: () => false,
-    bifrostToken,
+    proxyToken,
     metricsToken,
     host,
   });
@@ -65,13 +65,14 @@ it("authenticates every v1 route before route handling", async () => {
     });
   }
 
-  expect((await get(app, "/v1/not-a-route", bifrostToken)).status).toBe(404);
+  expect((await get(app, "/v1/not-a-route", proxyToken)).status).toBe(404);
 });
 
 it("reserves the metrics token for the metrics route", async () => {
   const app = createApp(createHost());
 
-  expect((await get(app, "/metrics", bifrostToken)).status).toBe(401);
+  expect((await get(app, "/metrics", proxyToken)).status).toBe(401);
+  expect((await get(app, "/v1/models", metricsToken)).status).toBe(401);
   expect((await get(app, "/metrics", metricsToken)).status).toBe(200);
   expect((await app.request("/healthz")).status).toBe(200);
 });
@@ -90,7 +91,7 @@ it("lists only visible text models and preserves exact App Server IDs", async ()
     }),
   );
 
-  const response = await get(createApp(host), "/v1/models", bifrostToken);
+  const response = await get(createApp(host), "/v1/models", proxyToken);
 
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({
@@ -123,7 +124,7 @@ it("loads every model page until nextCursor is null", async () => {
       fakeModelListResponse({ data: [fakeModel({ id: "second" })] }),
     );
 
-  const response = await get(createApp(host), "/v1/models", bifrostToken);
+  const response = await get(createApp(host), "/v1/models", proxyToken);
   const body = (await response.json()) as { data: Array<{ id: string }> };
 
   expect(response.status).toBe(200);
@@ -142,7 +143,7 @@ it("rejects a pagination cursor cycle as a sanitized service failure", async () 
     .mockResolvedValueOnce(fakeModelListResponse({ nextCursor: secret }))
     .mockResolvedValueOnce(fakeModelListResponse({ nextCursor: secret }));
 
-  const response = await get(createApp(host), "/v1/models", bifrostToken);
+  const response = await get(createApp(host), "/v1/models", proxyToken);
   const body = await response.json();
 
   expect(response.status).toBe(503);
@@ -159,17 +160,17 @@ it("caches for 60 seconds and invalidates immediately on host generation change"
     const host = createHost();
     const app = createApp(host);
 
-    expect((await get(app, "/v1/models", bifrostToken)).status).toBe(200);
+    expect((await get(app, "/v1/models", proxyToken)).status).toBe(200);
     await vi.advanceTimersByTimeAsync(59_999);
-    expect((await get(app, "/v1/models", bifrostToken)).status).toBe(200);
+    expect((await get(app, "/v1/models", proxyToken)).status).toBe(200);
     expect(host.modelList).toHaveBeenCalledTimes(1);
 
     (host as { generation: number }).generation = 2;
-    expect((await get(app, "/v1/models", bifrostToken)).status).toBe(200);
+    expect((await get(app, "/v1/models", proxyToken)).status).toBe(200);
     expect(host.modelList).toHaveBeenCalledTimes(2);
 
     await vi.advanceTimersByTimeAsync(60_000);
-    expect((await get(app, "/v1/models", bifrostToken)).status).toBe(200);
+    expect((await get(app, "/v1/models", proxyToken)).status).toBe(200);
     expect(host.modelList).toHaveBeenCalledTimes(3);
   } finally {
     vi.useRealTimers();
@@ -187,8 +188,8 @@ it("deduplicates concurrent cold catalog loads", async () => {
   vi.mocked(host.modelList).mockReturnValueOnce(pending);
   const app = createApp(host);
 
-  const first = get(app, "/v1/models", bifrostToken);
-  const second = get(app, "/v1/models", bifrostToken);
+  const first = get(app, "/v1/models", proxyToken);
+  const second = get(app, "/v1/models", proxyToken);
   await vi.waitFor(() => expect(host.modelList).toHaveBeenCalledTimes(1));
   resolve(fakeModelListResponse());
 
@@ -261,7 +262,7 @@ it("sanitizes host and upstream authentication failures as 503", async () => {
   const host = createHost();
   vi.mocked(host.modelList).mockRejectedValueOnce(new Error(secret));
 
-  const response = await get(createApp(host), "/v1/models", bifrostToken);
+  const response = await get(createApp(host), "/v1/models", proxyToken);
   const body = await response.json();
 
   expect(response.status).toBe(503);
@@ -328,7 +329,7 @@ it("lists Daybreak aliases only for access programs discovery accepts", async ()
     }),
   );
 
-  const response = await get(createApp(host), "/v1/models", bifrostToken);
+  const response = await get(createApp(host), "/v1/models", proxyToken);
   const body = (await response.json()) as { data: Array<{ id: string }> };
 
   expect(response.status).toBe(200);

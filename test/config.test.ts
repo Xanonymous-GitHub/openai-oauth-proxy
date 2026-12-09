@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.js";
 
 const valid = {
-  BIFROST_PROXY_TOKEN: "b".repeat(32),
+  PROXY_TOKEN: "b".repeat(32),
   METRICS_TOKEN: "m".repeat(32),
   DATA_DIR: "/data",
 };
@@ -37,7 +37,15 @@ describe("loadConfig", () => {
   });
 
   it.each([
-    [{ ...valid, BIFROST_PROXY_TOKEN: "short" }, "BIFROST_PROXY_TOKEN"],
+    [{ ...valid, PROXY_TOKEN: "short" }, "PROXY_TOKEN"],
+    [
+      {
+        DATA_DIR: "/data",
+        METRICS_TOKEN: "m".repeat(32),
+        BIFROST_PROXY_TOKEN: "b".repeat(32),
+      },
+      "PROXY_TOKEN",
+    ],
     [{ ...valid, MAX_ACTIVE_TURNS: "17" }, "MAX_ACTIVE_TURNS"],
     [{ ...valid, QUEUE_CAPACITY: "257" }, "QUEUE_CAPACITY"],
     [{ ...valid, ADMIN_ORIGIN: "http://admin.example.com" }, "ADMIN_ORIGIN"],

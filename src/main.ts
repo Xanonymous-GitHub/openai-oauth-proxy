@@ -169,7 +169,7 @@ export async function start(
     ready: () => supervisor.ready(),
     accountReady: () => account.ready(),
     draining: () => draining,
-    bifrostToken: config.bifrostProxyToken,
+    proxyToken: config.proxyToken,
     metricsToken: config.metricsToken,
     capacity,
     drain,

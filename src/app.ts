@@ -26,7 +26,7 @@ export interface DataAppDependencies {
   ready(): boolean;
   accountReady(): boolean;
   draining(): boolean;
-  bifrostToken: string;
+  proxyToken: string;
   metricsToken: string;
   capacity?: TurnCapacity;
   drain?: TurnDrainRegistry;
@@ -177,7 +177,7 @@ export function createDataApp(deps: DataAppDependencies) {
     );
   });
   app.use("/v1/*", async (context, next) => {
-    authenticateBearer(context.req.header("authorization"), deps.bifrostToken);
+    authenticateBearer(context.req.header("authorization"), deps.proxyToken);
     if (!deps.ready() || !deps.accountReady()) {
       throw new ProxyError(
         503,

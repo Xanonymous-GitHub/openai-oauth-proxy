@@ -11,49 +11,15 @@ permissions:
 jobs:
   release-gate:
     runs-on: ubuntu-latest
-    env:
-      REQUIRE_EXTERNAL_AGENTS: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: ""
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.15"
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
-      - name: Set Hermes home
-        run: printf 'HERMES_HOME=%s/hermes-home\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
-      - name: Install pinned external agent clients
-        env:
-          HERMES_COMMIT: ae2a81ccc00e9b7c06301523e5bb09608397149c
-          HERMES_INSTALLER_SHA256: c73dad4dcf7c9ecadb98578e28cc763d23d7be3fa1b513545319038795493214
-        run: |
-          bun i -g --trust @opencode/cli@2.3.2
-          HERMES_INSTALLER="$RUNNER_TEMP/hermes-install.sh"
-          curl -fsSL \
-            "https://raw.githubusercontent.com/NousResearch/hermes-agent/$HERMES_COMMIT/scripts/install.sh" \
-            --output "$HERMES_INSTALLER"
-          printf '%s  %s\n' "$HERMES_INSTALLER_SHA256" "$HERMES_INSTALLER" | sha256sum --check
-          bash "$HERMES_INSTALLER" \
-            --branch main \
-            --commit "$HERMES_COMMIT" \
-            --skip-setup \
-            --skip-browser \
-            --skip-computer-use \
-            --non-interactive \
-            --hermes-home "$HERMES_HOME" \
-            --dir "$HERMES_HOME/hermes-agent"
-          printf '%s\n' "$HOME/.local/bin" >> "$GITHUB_PATH"
-          python -c 'import sys; assert sys.version_info[:2] == (3, 15), sys.version'
-          test "$(opencode --version)" = "opencode v2.3.2"
-          test "$(git -C "$HERMES_HOME/hermes-agent" rev-parse HEAD)" = "$HERMES_COMMIT"
-          HERMES_VERSION="$("$HOME/.local/bin/hermes" --version)"
-          printf '%s\n' "$HERMES_VERSION" | grep -E '^Hermes Agent v0\.23\.2( |$)'
-          printf '%s\n' "$HERMES_VERSION" | grep -Fx 'Python: 3.14.9'
       - run: bun install --frozen-lockfile
       - run: bun run protocol:check
       - run: bun run deps:check

@@ -6,9 +6,9 @@ The base deploys one ordered StatefulSet replica. It exposes only port 8080 thro
 
 The base intentionally omits `storageClassName`. Before applying it, ensure the cluster default StorageClass provides encryption at rest or select an encryption-backed StorageClass in an overlay. The PVC contains OAuth credentials and application state and must be backed up and handled as sensitive data.
 
-Create the `openai-oauth-proxy` Secret separately with independent random values of at least 32 characters for `BIFROST_PROXY_TOKEN` and `METRICS_TOKEN`. `base/secret.example.yaml` contains invalid, non-secret markers and is deliberately excluded from `base/kustomization.yaml`.
+Create the `openai-oauth-proxy` Secret separately with independent random values of at least 32 characters for `PROXY_TOKEN` and `METRICS_TOKEN`. `base/secret.example.yaml` contains invalid, non-secret markers and is deliberately excluded from `base/kustomization.yaml`.
 
-Replace the example `namespace` in `deploy/bifrost/config.example.json` with the workload namespace (or manage it with an overlay). Bifrost `OPENAI_PROXY_TOKEN` must use the same value as the proxy's `BIFROST_PROXY_TOKEN`; `METRICS_TOKEN` remains independent. The Bifrost base URL intentionally names the proxy origin without `/v1` because Bifrost appends the incoming `/v1/*` path.
+Clients inside the cluster connect to `http://openai-oauth-proxy.<namespace>.svc.cluster.local:8080/v1` using `Authorization: Bearer <PROXY_TOKEN>`; `METRICS_TOKEN` remains independent for `/metrics`. The base `NetworkPolicy` allows port `8080` ingress from pods in the same namespace and from Prometheus in `monitoring`; patch it in an overlay if clients run in another namespace or require tighter pod selectors.
 
 The base image reference uses the reserved `example.invalid` domain and is intentionally non-pullable. Before installation, image replacement is required: create an overlay `kustomization.yaml` whose `images` entry replaces `example.invalid/openai-oauth-proxy` with a published `repository@sha256` reference, for example:
 

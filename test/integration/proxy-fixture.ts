@@ -141,36 +141,17 @@ function closeServer(server: ServerType): Promise<void> {
 
 export interface ListeningProxyFixture {
   readonly token: string;
-  readonly listenHost: "0.0.0.0";
   readonly baseURL: string;
-  readonly dockerBaseURL: string;
   readonly commands: TurnCommand[];
   readonly images: { png: string; jpeg: string; webp: string };
   readonly completedToolCalls: string[];
   readonly completedToolRoundWidths: number[];
   readonly internalToolEvents: number;
   readonly abortedTurns: number;
-  readonly requestedPaths: string[];
-  readonly requestSummaries: Array<{
-    store?: boolean;
-    previousResponseId?: string;
-    inputTypes: string[];
-    functionOutputCount: number;
-  }>;
-  readonly requestErrors: Array<{
-    status: number;
-    code?: string;
-    param?: string;
-  }>;
   runChatToolRounds(client: OpenAI, rounds: string[][]): Promise<void>;
   runResponsesToolRounds(client: OpenAI, rounds: string[][]): Promise<void>;
   waitForBlockedTurn(): Promise<void>;
   waitForAbortedTurn(): Promise<void>;
-  armAgentToolRounds(
-    name: string,
-    arguments_: Record<string, JsonValue>,
-    widths: number[],
-  ): void;
   close(): Promise<void>;
 }
 
@@ -189,18 +170,6 @@ export async function startListeningProxyFixture(): Promise<ListeningProxyFixtur
   const commands: TurnCommand[] = [];
   const completedToolCalls: string[] = [];
   const completedToolRoundWidths: number[] = [];
-  const requestedPaths: string[] = [];
-  const requestSummaries: Array<{
-    store?: boolean;
-    previousResponseId?: string;
-    inputTypes: string[];
-    functionOutputCount: number;
-  }> = [];
-  const requestErrors: Array<{
-    status: number;
-    code?: string;
-    param?: string;
-  }> = [];
   let sequence = 0;
   let toolSequence = 0;
   let nextToolRounds: Array<
@@ -378,7 +347,7 @@ export async function startListeningProxyFixture(): Promise<ListeningProxyFixtur
     ready: () => true,
     accountReady: () => true,
     draining: () => false,
-    bifrostToken: token,
+    proxyToken: token,
     metricsToken: "m".repeat(32),
     host,
     chat: { runner, deleteThread: async () => undefined },
@@ -392,54 +361,8 @@ export async function startListeningProxyFixture(): Promise<ListeningProxyFixtur
     },
   });
   const server = serve({
-    async fetch(request) {
-      const path = new URL(request.url).pathname;
-      requestedPaths.push(path);
-      if (path === "/v1/responses") {
-        const body = (await request
-          .clone()
-          .json()
-          .catch(() => ({}))) as Record<string, unknown>;
-        const input = Array.isArray(body.input) ? body.input : [];
-        const inputTypes = input.map((item) => {
-          if (typeof item !== "object" || item === null) return typeof item;
-          const value = item as Record<string, unknown>;
-          return typeof value.type === "string"
-            ? value.type
-            : typeof value.role === "string"
-              ? `message:${value.role}`
-              : "object";
-        });
-        requestSummaries.push({
-          ...(typeof body.store === "boolean" ? { store: body.store } : {}),
-          ...(typeof body.previous_response_id === "string"
-            ? { previousResponseId: body.previous_response_id }
-            : {}),
-          inputTypes,
-          functionOutputCount: inputTypes.filter(
-            (type) => type === "function_call_output",
-          ).length,
-        });
-      }
-      const response = await app.fetch(request);
-      if (!response.ok) {
-        const body = (await response
-          .clone()
-          .json()
-          .catch(() => ({}))) as {
-          error?: { code?: string; param?: string };
-        };
-        requestErrors.push({
-          status: response.status,
-          ...(body.error?.code === undefined ? {} : { code: body.error.code }),
-          ...(body.error?.param === undefined
-            ? {}
-            : { param: body.error.param }),
-        });
-      }
-      return response;
-    },
-    hostname: "0.0.0.0",
+    fetch: app.fetch,
+    hostname: "127.0.0.1",
     port: 0,
   });
   await new Promise<void>((resolve, reject) => {
@@ -453,13 +376,8 @@ export async function startListeningProxyFixture(): Promise<ListeningProxyFixtur
 
   return {
     token,
-    listenHost: "0.0.0.0",
     baseURL: `http://127.0.0.1:${port}/v1`,
-    dockerBaseURL: `http://host.docker.internal:${port}/v1`,
     commands,
-    requestedPaths,
-    requestSummaries,
-    requestErrors,
     images: {
       png: `data:image/png;base64,${signatures.png.toString("base64")}`,
       jpeg: `data:image/jpeg;base64,${signatures.jpeg.toString("base64")}`,
@@ -564,17 +482,6 @@ export async function startListeningProxyFixture(): Promise<ListeningProxyFixtur
           store: true,
         });
       }
-    },
-    armAgentToolRounds(name, arguments_, widths) {
-      nextToolRounds = widths.map((width, round) =>
-        Array.from({ length: width }, (_, index) => ({
-          name,
-          arguments: {
-            ...arguments_,
-            name: `${round}:${index}`,
-          },
-        })),
-      );
     },
     async waitForBlockedTurn() {
       await blockedStarted.promise;

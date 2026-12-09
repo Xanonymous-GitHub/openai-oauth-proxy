@@ -46,8 +46,8 @@ import type {
 import { TurnRunner as ActualTurnRunner } from "../../src/turns/runner.js";
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
-const bifrostToken = "b".repeat(32);
-const authorization = { authorization: `Bearer ${bifrostToken}` };
+const proxyToken = "b".repeat(32);
+const authorization = { authorization: `Bearer ${proxyToken}` };
 
 let now = 1_700_000_000_000;
 const clock: ConversationClock = { now: () => now };
@@ -226,7 +226,7 @@ function createFixture(
     ready: () => true,
     accountReady: () => true,
     draining: () => false,
-    bifrostToken,
+    proxyToken,
     metricsToken: "m".repeat(32),
     host,
     ...(options.logger === undefined ? {} : { logger: options.logger }),
@@ -364,7 +364,7 @@ function createToolFixture(
     ready: () => true,
     accountReady: () => true,
     draining: () => false,
-    bifrostToken,
+    proxyToken,
     metricsToken: "m".repeat(32),
     ...(options.withAdmission ? { capacity, drain } : {}),
     ...(options.logger === undefined ? {} : { logger: options.logger }),
@@ -491,7 +491,7 @@ async function postJson(
 }
 
 it.each([false, true])(
-  "accepts Bifrost-converted JSON object format with stream=%s",
+  "accepts Responses JSON object format with stream=%s",
   async (stream) => {
     const fixture = createFixture();
     const response = await postResponse(fixture.app, {
@@ -1339,7 +1339,7 @@ describe("POST /v1/responses", () => {
     };
     const issuedCallId = firstBody.output[0]?.call_id ?? "missing";
 
-    // Hermes-style history: the client appends a call the proxy never issued.
+    // Client-appended history: the client appends a call the proxy never issued.
     const completed = await postResponse(fixture.app, {
       model: "gpt-5.4",
       store: false,

@@ -9,7 +9,7 @@ export interface Config {
   dataDir: string;
   codexHome: string;
   codexBin: string;
-  bifrostProxyToken: string;
+  proxyToken: string;
   metricsToken: string;
   maxActiveTurns: number;
   queueCapacity: number;
@@ -38,7 +38,7 @@ const envSchema = z.strictObject({
   DATA_DIR: z.string().min(1),
   CODEX_HOME: z.string().min(1).optional(),
   CODEX_BIN: z.string().min(1).default("codex"),
-  BIFROST_PROXY_TOKEN: z.string().min(32),
+  PROXY_TOKEN: z.string().min(32),
   METRICS_TOKEN: z.string().min(32),
   MAX_ACTIVE_TURNS: boundedInteger(4, 1, 16),
   QUEUE_CAPACITY: boundedInteger(32, 0, 256),
@@ -56,7 +56,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     DATA_DIR: env.DATA_DIR,
     CODEX_HOME: env.CODEX_HOME,
     CODEX_BIN: env.CODEX_BIN,
-    BIFROST_PROXY_TOKEN: env.BIFROST_PROXY_TOKEN,
+    PROXY_TOKEN: env.PROXY_TOKEN,
     METRICS_TOKEN: env.METRICS_TOKEN,
     MAX_ACTIVE_TURNS: env.MAX_ACTIVE_TURNS,
     QUEUE_CAPACITY: env.QUEUE_CAPACITY,
@@ -76,7 +76,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     dataDir: parsed.DATA_DIR,
     codexHome: parsed.CODEX_HOME ?? `${parsed.DATA_DIR}/codex`,
     codexBin: parsed.CODEX_BIN,
-    bifrostProxyToken: parsed.BIFROST_PROXY_TOKEN,
+    proxyToken: parsed.PROXY_TOKEN,
     metricsToken: parsed.METRICS_TOKEN,
     maxActiveTurns: parsed.MAX_ACTIVE_TURNS,
     queueCapacity: parsed.QUEUE_CAPACITY,

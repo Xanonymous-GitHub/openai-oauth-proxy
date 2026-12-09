@@ -32,7 +32,7 @@ function config(dataDir: string): Config {
     dataDir,
     codexHome: join(dataDir, "codex"),
     codexBin: "codex",
-    bifrostProxyToken: "b".repeat(32),
+    proxyToken: "b".repeat(32),
     metricsToken: "m".repeat(32),
     maxActiveTurns: 1,
     queueCapacity: 0,

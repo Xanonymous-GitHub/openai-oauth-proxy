@@ -80,7 +80,7 @@ export async function exerciseSecretLogContract() {
       DATA_PORT: String(dataPort),
       ADMIN_PORT: String(adminPort),
       CODEX_BIN: codexLauncher,
-      BIFROST_PROXY_TOKEN: "b".repeat(32),
+      PROXY_TOKEN: "b".repeat(32),
       METRICS_TOKEN: "m".repeat(32),
       FAKE_CODEX_SCRIPT: script,
       FAKE_CODEX_STDERR_SENTINEL: childStderrSentinel,

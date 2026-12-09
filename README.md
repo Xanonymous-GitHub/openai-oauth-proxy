@@ -1,6 +1,6 @@
 # OpenAI OAuth Proxy
 
-Single-user, single-replica OpenAI-compatible proxy backed by a ChatGPT-authenticated Codex App Server. Bifrost keeps its built-in `openai` provider and sends requests to this service; the proxy never receives OAuth token values.
+Single-user, single-replica OpenAI-compatible proxy backed by a ChatGPT-authenticated Codex App Server. Any OpenAI-compatible client points its base URL at `/v1` with a bearer token; the proxy never receives OAuth token values.
 
 ## Supported API
 
@@ -13,7 +13,7 @@ Unknown fields and unsupported endpoints fail explicitly. Documented OpenAI top-
 
 Daybreak access programs are selected by model ID, so request bodies stay OpenAI-shaped. For each explicit program that Codex model discovery accepts for the signed-in account, `GET /v1/models` lists an alias after the model, such as `gpt-5.5@daybreak-blue` or `gpt-5.5@daybreak-red`. A request for an alias runs the turn on the underlying model with that program (App Server `turn/start` `cyberAccessProgram`) and echoes the alias as the response `model`. The plain model ID sends no program, so the account's default treatment applies. The program applies to each turn separately: a `previous_response_id` follow-up uses the program of the model it names. An alias the account is not offered returns `model_not_found`. OpenAI's servers still decide access; the proxy only forwards the choice.
 
-Legacy JSON object mode (`response_format.type: "json_object"` for Chat and `text.format.type: "json_object"` for Responses, including Bifrost-converted requests) is accepted as a compatibility no-op. Codex App Server exposes only schema-constrained output, so this mode does not guarantee valid JSON. Use `json_schema` when output structure must be enforced.
+Legacy JSON object mode (`response_format.type: "json_object"` for Chat and `text.format.type: "json_object"` for Responses) is accepted as a compatibility no-op. Codex App Server exposes only schema-constrained output, so this mode does not guarantee valid JSON. Use `json_schema` when output structure must be enforced.
 
 Responses `input` items are the one exception to the fail-explicitly rule. Documented item types the App Server cannot reproduce — `additional_tools`, `item_reference`, `compaction`, hosted-tool calls and their outputs, `custom_tool_call`, `local_shell_call`, `shell_call`, `apply_patch_call`, `program`, the MCP items, historical `reasoning`, and completed `function_call` and `function_call_output` items — are accepted and dropped before translation, because agent clients replay their own transcript verbatim and a rejected history item would end the conversation rather than degrade it. Codex cannot safely replay opaque encrypted reasoning or its legacy function-call format in a fresh thread. Dropping is lossy: history those items carried is not visible to the model. Only `message` items are translated from ordinary Responses history; active function-output continuations use the separate tool-continuation path. Clients must not rely on those fields changing generation or response data. `service_tier` and explicit reasoning efforts, including `none`, are forwarded because Codex supports them; non-`none` efforts must be advertised by the selected model. Streaming Chat honors `stream_options.include_usage`; authoritative usage remains App Server-provided. Embeddings, actual audio output, file APIs, remote image URLs, hosted tools, internal Codex tools, multi-user isolation, and a downstream Codex CLI remain non-goals.
 
@@ -31,17 +31,23 @@ docker compose up --build --detach
 
 Direnv loads the tokens while the repository directory is active; `compose.yml` consumes them without storing secrets in Compose configuration. Compose persists `/data`, binds ports 8080 and 8081 to host loopback only, and exposes the admin listener through that loopback binding. Do not change the admin port binding to a non-loopback address. Verify `http://127.0.0.1:8080/healthz`, then open `http://127.0.0.1:8081` to complete device login. Until login succeeds, model requests return `authentication_required`. Stop the local service with `docker compose down`.
 
-## Bifrost
+## Connect Any OpenAI Client
 
-Use pinned multiarch Bifrost `maximhq/bifrost:v1.6.11@sha256:ef8e686b3588884066ec3d0e57f3fc15136b11047ad94678adefe5a9573539af`. Start from `deploy/bifrost/config.example.json`, replace the example `namespace` in its service FQDN, and keep `allow_private_network: true`.
+Point any OpenAI-compatible SDK, gateway, agent, or HTTP client at the proxy's `/v1` base URL and pass `PROXY_TOKEN` as the API key (`Authorization: Bearer <PROXY_TOKEN>`). Use model IDs returned by `GET /v1/models` directly.
 
-The Bifrost environment variable `OPENAI_PROXY_TOKEN` must equal the proxy Secret value `BIFROST_PROXY_TOKEN`. Clients send models as `openai/gpt-5.4`; Bifrost removes the provider prefix. The upstream `base_url` is the proxy origin without `/v1`, because Bifrost appends the incoming `/v1/*` path.
+- Local Docker Compose: `http://127.0.0.1:8080/v1`
+- In-cluster Kubernetes Service: `http://openai-oauth-proxy.<namespace>.svc.cluster.local:8080/v1`
+
+```sh
+curl -fsS http://127.0.0.1:8080/v1/models \
+  -H "Authorization: Bearer $PROXY_TOKEN"
+```
 
 ## Install
 
-1. Choose the target namespace and replace the example `namespace` in Bifrost configuration and any namespace selectors or overlays.
+1. Choose the target namespace and update any Kustomize overlays or NetworkPolicy ingress rules for clients outside that namespace.
 2. Ensure the default StorageClass is an encrypted StorageClass, or set an encryption-backed `storageClassName` in an overlay.
-3. Create Secret `openai-oauth-proxy` with independent random `BIFROST_PROXY_TOKEN` and `METRICS_TOKEN` values of at least 32 characters. Set Bifrost `OPENAI_PROXY_TOKEN` to the same value as `BIFROST_PROXY_TOKEN`.
+3. Create Secret `openai-oauth-proxy` with independent random `PROXY_TOKEN` and `METRICS_TOKEN` values of at least 32 characters. Configure clients to send `PROXY_TOKEN` as their bearer API key.
 4. Create a Kustomize overlay that replaces the base's intentionally non-pullable example image with a published `repository@sha256` manifest digest, apply the overlay, and wait for `pod/openai-oauth-proxy-0` readiness.
 5. Open the loopback-only admin service with `kubectl port-forward pod/openai-oauth-proxy-0 8081:8081`, visit `http://127.0.0.1:8081`, and complete device login.
 
@@ -64,9 +70,9 @@ The example Secret is intentionally invalid and excluded from Kustomize. Never c
 
 ## Verification
 
-The offline gate uses Node 26, the latest Bun release, Python 3.15.x, Codex 0.175.0, the official OpenAI JavaScript client, a real fixture-provider App Server, real pinned Bifrost when Docker is available, and representative OpenCode/Hermes clients. External agent tests are explicitly skipped only when the corresponding binary is absent; CI installs pinned OpenCode 2.3.2 with `bun i -g --trust @opencode/cli@2.3.2` and Hermes Agent 0.23.2 so both are required there. Hermes uses its separate installer-managed Python 3.14.9 environment.
+The offline gate uses Node 26, the latest Bun release, Codex 0.175.0, the official OpenAI JavaScript client, and a real fixture-provider App Server. It runs without Docker or external third-party client binaries.
 
-Run `bun install --frozen-lockfile`, `bun run protocol:check`, `bun run deps:check`, and `bun run check`. Docker and Kubernetes release checks must be reported as passed or unavailable, never conflated.
+Run `bun install --frozen-lockfile`, `bun run protocol:check`, `bun run deps:check`, and `bun run check`. Kubernetes manifest rendering (`kubectl kustomize deploy/base`) and container image builds are verified separately.
 
 `protocol:generate` replaces the generated protocol directory only after both Codex generators succeed, removing obsolete files from earlier versions. `protocol:check` regenerates the files and fails when they differ from its initial snapshot. After an intentional Codex upgrade, review the regenerated changes and rerun the check.
 

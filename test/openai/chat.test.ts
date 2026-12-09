@@ -16,8 +16,8 @@ import { createLogger, type Logger } from "../../src/operations/log.js";
 import { Metrics } from "../../src/operations/metrics.js";
 import { TurnRunner } from "../../src/turns/runner.js";
 
-const bifrostToken = "b".repeat(32);
-const authorization = { authorization: `Bearer ${bifrostToken}` };
+const proxyToken = "b".repeat(32);
+const authorization = { authorization: `Bearer ${proxyToken}` };
 
 class EventQueue implements AsyncIterable<HostNotification> {
   readonly #values: HostNotification[] = [];
@@ -289,7 +289,7 @@ function createFixture(
     ready: () => true,
     accountReady: () => true,
     draining: () => draining,
-    bifrostToken,
+    proxyToken,
     metricsToken: "m".repeat(32),
     host,
     chat,

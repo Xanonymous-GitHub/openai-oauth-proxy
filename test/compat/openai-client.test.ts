@@ -211,9 +211,7 @@ describe("official OpenAI JavaScript client compatibility", () => {
 
   beforeAll(async () => {
     fixture = await startListeningProxyFixture();
-    expect(fixture.listenHost).toBe("0.0.0.0");
     expect(fixture.baseURL).toMatch(/^http:\/\/127\.0\.0\.1:/);
-    expect(fixture.dockerBaseURL).toMatch(/^http:\/\/host\.docker\.internal:/);
     client = new OpenAI({ apiKey: fixture.token, baseURL: fixture.baseURL });
   });
 

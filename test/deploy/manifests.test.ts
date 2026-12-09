@@ -42,6 +42,8 @@ interface StatefulSetSpec {
 }
 
 interface NetworkPolicySpec extends Record<string, unknown> {
+  policyTypes: unknown[];
+  ingress: unknown[];
   egress: unknown[];
 }
 
@@ -115,11 +117,11 @@ describe("Kubernetes deployment", () => {
         { name: "DATA_DIR", value: "/data" },
         { name: "CODEX_HOME", value: "/data/codex" },
         {
-          name: "BIFROST_PROXY_TOKEN",
+          name: "PROXY_TOKEN",
           valueFrom: {
             secretKeyRef: {
               name: "openai-oauth-proxy",
-              key: "BIFROST_PROXY_TOKEN",
+              key: "PROXY_TOKEN",
             },
           },
         },
@@ -193,34 +195,26 @@ describe("Kubernetes deployment", () => {
     expect(JSON.stringify(service.spec)).not.toContain("8081");
   });
 
-  it("restricts ingress to exact Bifrost and monitoring workloads", () => {
+  it("restricts ingress to same-namespace clients and monitoring workloads on port 8080", () => {
     const policy = manifest("NetworkPolicy", "openai-oauth-proxy");
-    expect(policy.spec).toMatchObject({
-      policyTypes: ["Ingress", "Egress"],
-      ingress: [
-        {
-          from: [
-            {
-              namespaceSelector: {
-                matchLabels: { "kubernetes.io/metadata.name": "bifrost" },
-              },
-              podSelector: {
-                matchLabels: { "app.kubernetes.io/name": "bifrost" },
-              },
+    const { policyTypes, ingress } = policy.spec as NetworkPolicySpec;
+    expect(policyTypes).toEqual(["Ingress", "Egress"]);
+    expect(ingress).toEqual([
+      {
+        from: [
+          { podSelector: {} },
+          {
+            namespaceSelector: {
+              matchLabels: { "kubernetes.io/metadata.name": "monitoring" },
             },
-            {
-              namespaceSelector: {
-                matchLabels: { "kubernetes.io/metadata.name": "monitoring" },
-              },
-              podSelector: {
-                matchLabels: { "app.kubernetes.io/name": "prometheus" },
-              },
+            podSelector: {
+              matchLabels: { "app.kubernetes.io/name": "prometheus" },
             },
-          ],
-          ports: [{ protocol: "TCP", port: 8080 }],
-        },
-      ],
-    });
+          },
+        ],
+        ports: [{ protocol: "TCP", port: 8080 }],
+      },
+    ]);
   });
 
   it("allows only cluster DNS and the documented HTTPS fallback egress", () => {
@@ -259,32 +253,18 @@ describe("deployment examples", () => {
     ]);
     expect(manifests.some((item) => item.kind === "Secret")).toBe(false);
     expect(kustomizationText).not.toContain("secret.example.yaml");
-    const secret = readFileSync("deploy/base/secret.example.yaml", "utf8");
-    expect(secret).toContain("NOT_A_SECRET");
-  });
-
-  it("uses the exact Bifrost built-in OpenAI provider shape", () => {
-    const bifrost = JSON.parse(
-      readFileSync("deploy/bifrost/config.example.json", "utf8"),
+    const secretDocs = parseAllDocuments(
+      readFileSync("deploy/base/secret.example.yaml", "utf8"),
     );
-    expect(bifrost).toEqual({
-      providers: {
-        openai: {
-          keys: [
-            {
-              name: "oauth-proxy",
-              value: "env.OPENAI_PROXY_TOKEN",
-              models: ["*"],
-              weight: 1,
-            },
-          ],
-          network_config: {
-            base_url:
-              "http://openai-oauth-proxy.namespace.svc.cluster.local:8080",
-            allow_private_network: true,
-          },
-        },
-      },
+    expect(secretDocs).toHaveLength(1);
+    const secret = secretDocs[0]?.toJS() as {
+      kind: string;
+      stringData: Record<string, string>;
+    };
+    expect(secret.kind).toBe("Secret");
+    expect(secret.stringData).toEqual({
+      PROXY_TOKEN: "NOT_A_SECRET",
+      METRICS_TOKEN: "NOT_A_SECRET",
     });
   });
 
@@ -296,21 +276,5 @@ describe("deployment examples", () => {
     expect(readme).toContain("repository@sha256");
     expect(readme).toContain("kustomization.yaml");
     expect(readme).toMatch(/must replace|replacement is required/i);
-  });
-
-  it("keeps Bifrost's base URL at the origin and prevents a doubled v1 path", () => {
-    const documentation = [
-      "README.md",
-      "deploy/README.md",
-      "docs/superpowers/specs/2026-07-11-codex-oauth-proxy-design.md",
-      "docs/superpowers/plans/2026-07-11-codex-oauth-proxy.md",
-    ]
-      .map((path) => readFileSync(path, "utf8"))
-      .join("\n");
-    expect(documentation).not.toContain(
-      "openai-oauth-proxy.namespace.svc.cluster.local:8080/v1",
-    );
-    expect(documentation).not.toContain("/v1/v1");
-    expect(documentation).toContain("Bifrost appends");
   });
 });

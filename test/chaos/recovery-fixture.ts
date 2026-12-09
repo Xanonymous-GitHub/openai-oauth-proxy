@@ -64,7 +64,7 @@ async function startProxyChild(dataDir: string, codexBin: string) {
       DATA_PORT: String(dataPort),
       ADMIN_PORT: String(adminPort),
       CODEX_BIN: codexBin,
-      BIFROST_PROXY_TOKEN: "b".repeat(32),
+      PROXY_TOKEN: "b".repeat(32),
       METRICS_TOKEN: "m".repeat(32),
       TURN_TIMEOUT_MS: "30000",
       TOOL_TIMEOUT_MS: "30000",

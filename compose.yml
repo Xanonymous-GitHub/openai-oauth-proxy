@@ -11,7 +11,7 @@ services:
       - no-new-privileges:true
     environment:
       ADMIN_HOST: 0.0.0.0
-      BIFROST_PROXY_TOKEN: ${BIFROST_PROXY_TOKEN:?BIFROST_PROXY_TOKEN must be set}
+      PROXY_TOKEN: ${PROXY_TOKEN:?PROXY_TOKEN must be set}
       METRICS_TOKEN: ${METRICS_TOKEN:?METRICS_TOKEN must be set}
     ports:
       - 127.0.0.1:8080:8080
