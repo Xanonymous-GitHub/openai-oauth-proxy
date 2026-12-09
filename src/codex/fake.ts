@@ -91,6 +91,7 @@ export function fakeThread(overrides: Partial<Thread> = {}): Thread {
     gitInfo: null,
     name: null,
     daybreakEnabled: null,
+    daybreakProgramPropagationEnrolled: null,
     turns: [],
     ...overrides,
   };
