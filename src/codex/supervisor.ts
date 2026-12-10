@@ -80,6 +80,7 @@ export interface SupervisorRestartEvent {
 }
 
 export type SupervisorRestartListener = (event: SupervisorRestartEvent) => void;
+export type SupervisorReadyListener = (generation: number) => void;
 
 type SupervisorState =
   | { type: "stopped" }
@@ -120,6 +121,7 @@ export class CodexSupervisor {
   readonly #workingDirectory: string;
   readonly #facade: CodexHost;
   readonly #restartListeners = new Set<SupervisorRestartListener>();
+  readonly #readyListeners = new Set<SupervisorReadyListener>();
   #state: SupervisorState = { type: "stopped" };
   #current: Generation | undefined;
   #retiring: Generation | undefined;
@@ -176,6 +178,11 @@ export class CodexSupervisor {
   onRestart(listener: SupervisorRestartListener): () => void {
     this.#restartListeners.add(listener);
     return () => this.#restartListeners.delete(listener);
+  }
+
+  onReady(listener: SupervisorReadyListener): () => void {
+    this.#readyListeners.add(listener);
+    return () => this.#readyListeners.delete(listener);
   }
 
   stop(): Promise<void> {
@@ -298,6 +305,14 @@ export class CodexSupervisor {
         if (!this.#startSettled) {
           this.#startSettled = true;
           this.#resolveStart?.(this.#facade);
+        }
+        for (const listener of this.#readyListeners) {
+          if (this.#stopping || this.#current?.number !== generation) break;
+          try {
+            listener(generation);
+          } catch {
+            // Observers cannot interfere with supervisor recovery.
+          }
         }
       })
       .catch(() => this.failGeneration(generation, true));

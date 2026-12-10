@@ -10,6 +10,7 @@ import { createDataApp } from "./app.js";
 import { AccountManager } from "./codex/account.js";
 import type { CodexHost } from "./codex/host.js";
 import type {
+  SupervisorReadyListener,
   SupervisorRestartEvent,
   SupervisorRestartListener,
 } from "./codex/supervisor.js";
@@ -45,6 +46,7 @@ interface SupervisorLifecycle {
   ready(): boolean;
   stop(): Promise<void>;
   onRestart?(listener: SupervisorRestartListener): () => void;
+  onReady?(listener: SupervisorReadyListener): () => void;
 }
 
 interface StartDependencies {
@@ -164,6 +166,9 @@ export async function start(
     toolTimeoutMs: config.toolTimeoutMs,
   });
   const account = new AccountManager(lazyHost);
+  const unsubscribeReady = supervisor.onReady?.(() => {
+    if (!draining) account.ready();
+  });
   const dataApp = createDataApp({
     health: () => supervisor.health(),
     ready: () => supervisor.ready(),
@@ -231,6 +236,7 @@ export async function start(
   try {
     dataServer = await listen(dataApp, config.dataHost, config.dataPort);
   } catch (error) {
+    unsubscribeReady?.();
     unsubscribeRestart?.();
     await Promise.allSettled([supervisor.stop()]);
     conversationStore.close();
@@ -240,6 +246,7 @@ export async function start(
   try {
     adminServer = await listen(adminApp, config.adminHost, config.adminPort);
   } catch (error) {
+    unsubscribeReady?.();
     unsubscribeRestart?.();
     await Promise.allSettled([closeServer(dataServer), supervisor.stop()]);
     conversationStore.close();
@@ -252,6 +259,7 @@ export async function start(
       draining = true;
       capacity.beginDrain();
       drain.beginDrain();
+      unsubscribeReady?.();
       unsubscribeRestart?.();
       process.off("SIGINT", handleSignal);
       process.off("SIGTERM", handleSignal);

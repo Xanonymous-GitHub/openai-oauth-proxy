@@ -95,6 +95,19 @@ export async function exerciseSecretLogContract() {
     logs += chunk.toString();
   });
   const origin = `http://127.0.0.1:${dataPort}`;
+  const metricsHeaders = { authorization: `Bearer ${"m".repeat(32)}` };
+  const isReady = async (): Promise<boolean> => {
+    try {
+      const ready = await fetch(`${origin}/readyz`);
+      if (!ready.ok) return false;
+      const metrics = await fetch(`${origin}/metrics`, {
+        headers: metricsHeaders,
+      });
+      return metrics.ok && /^proxy_auth_ready 1$/m.test(await metrics.text());
+    } catch {
+      return false;
+    }
+  };
   const deadline = Date.now() + 15_000;
   let requestBody = "";
   const forbidden = [
@@ -113,16 +126,19 @@ export async function exerciseSecretLogContract() {
   ];
   try {
     try {
+      let ready = false;
       while (Date.now() < deadline) {
         if (child.exitCode !== null) {
           throw new Error(`Log fixture proxy exited (${child.exitCode})`);
         }
-        try {
-          if ((await fetch(`${origin}/readyz`)).ok) break;
-        } catch {
-          // Child is still starting.
+        if (await isReady()) {
+          ready = true;
+          break;
         }
         await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      if (!ready && !(await isReady())) {
+        throw new Error("Log fixture proxy did not become ready");
       }
       requestBody = JSON.stringify({
         model: "gpt-5.2-codex",

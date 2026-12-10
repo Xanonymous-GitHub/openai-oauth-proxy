@@ -53,21 +53,34 @@ class EventQueue implements AsyncIterable<HostNotification> {
   readonly #values: HostNotification[] = [];
   readonly #waiters: Array<{
     resolve(value: IteratorResult<HostNotification>): void;
+    reject(error: Error): void;
   }> = [];
+  #error: Error | undefined;
 
-  push(event: Omit<HostNotification, "generation">): void {
-    const value = { ...event, generation: 1 } as HostNotification;
+  push(event: Omit<HostNotification, "generation">, generation = 1): void {
+    if (this.#error) return;
+    const value = { ...event, generation } as HostNotification;
     const waiter = this.#waiters.shift();
     if (waiter) waiter.resolve({ done: false, value });
     else this.#values.push(value);
   }
 
+  fail(error: Error): void {
+    if (this.#error) return;
+    this.#error = error;
+    this.#values.length = 0;
+    for (const waiter of this.#waiters.splice(0)) waiter.reject(error);
+  }
+
   [Symbol.asyncIterator](): AsyncIterator<HostNotification> {
     return {
       next: async () => {
+        if (this.#error) throw this.#error;
         const value = this.#values.shift();
         if (value) return { done: false, value };
-        return new Promise((resolve) => this.#waiters.push({ resolve }));
+        return new Promise((resolve, reject) =>
+          this.#waiters.push({ resolve, reject }),
+        );
       },
     };
   }
@@ -105,8 +118,24 @@ it("exposes minimal probes and rejects unknown v1 routes", async () => {
   });
   const unauthenticated = await app.request("/v1/models");
   expect(unauthenticated.status).toBe(401);
+
   ready = true;
+  expect((await app.request("/readyz")).status).toBe(200);
+  const signedOut = await app.request("/v1/models", {
+    headers: { authorization: `Bearer ${"b".repeat(32)}` },
+  });
+  expect(signedOut.status).toBe(503);
+  expect(await signedOut.json()).toMatchObject({
+    error: { code: "authentication_required" },
+  });
+  const metrics = await app.request("/metrics", {
+    headers: { authorization: `Bearer ${"m".repeat(32)}` },
+  });
+  expect(metrics.status).toBe(200);
+  expect(await metrics.text()).toContain("proxy_auth_ready 0");
+
   accountReady = true;
+  expect((await app.request("/readyz")).status).toBe(200);
   const missing = await app.request("/v1/embeddings", {
     headers: { authorization: `Bearer ${"b".repeat(32)}` },
   });
@@ -115,6 +144,10 @@ it("exposes minimal probes and rejects unknown v1 routes", async () => {
     error: { type: "invalid_request_error", code: "unsupported_endpoint" },
   });
 
+  ready = false;
+  expect((await app.request("/readyz")).status).toBe(503);
+
+  ready = true;
   draining = true;
   expect((await app.request("/healthz")).status).toBe(500);
   expect((await app.request("/readyz")).status).toBe(503);
@@ -352,9 +385,11 @@ it("closes the conversation store when listener startup and supervisor cleanup f
   await new Promise<void>((resolve) => blocker.listen(0, "0.0.0.0", resolve));
   const port = (blocker.address() as AddressInfo).port;
   const closeStore = vi.spyOn(ConversationStore.prototype, "close");
+  const unsubscribeReady = vi.fn();
   const supervisor = {
     health: () => true,
     ready: () => false,
+    onReady: vi.fn(() => unsubscribeReady),
     start: vi.fn(() => new Promise<never>(() => undefined)),
     stop: vi.fn(async () => {
       throw new Error("supervisor cleanup failed");
@@ -384,6 +419,7 @@ it("closes the conversation store when listener startup and supervisor cleanup f
       ),
     ).rejects.toMatchObject({ code: "EADDRINUSE" });
     expect(supervisor.start).not.toHaveBeenCalled();
+    expect(unsubscribeReady).toHaveBeenCalledOnce();
     expect(closeStore).toHaveBeenCalledOnce();
   } finally {
     closeStore.mockRestore();
@@ -529,6 +565,203 @@ it("rejects model requests before the first host is ready without a generation-z
     });
     expect(readyResponse.status).toBe(200);
     expect(modelList).toHaveBeenCalledTimes(1);
+  } finally {
+    await service.close();
+  }
+});
+
+it("reports ready while initial account check is in flight and when signed out", async () => {
+  const dataPort = await availablePort();
+  const adminPort = await availablePort();
+  let resolveAccountRead!: (
+    value: ReturnType<typeof fakeAccountResponse>,
+  ) => void;
+  const accountReadPromise = new Promise<
+    ReturnType<typeof fakeAccountResponse>
+  >((resolve) => {
+    resolveAccountRead = resolve;
+  });
+  const accountRead = vi.fn(() => accountReadPromise);
+  const host = {
+    generation: 1,
+    accountRead,
+    events: vi.fn(() => new EventQueue()),
+    modelList: vi.fn(async () => fakeModelListResponse()),
+  } as unknown as CodexHost;
+  const service = await start(
+    {
+      dataHost: "0.0.0.0",
+      dataPort,
+      adminHost: "127.0.0.1",
+      adminPort,
+      dataDir: testDataDir,
+      codexHome: join(testDataDir, "codex"),
+      codexBin: "codex",
+      proxyToken: "b".repeat(32),
+      metricsToken: "m".repeat(32),
+      maxActiveTurns: 4,
+      queueCapacity: 32,
+      turnTimeoutMs: 600_000,
+      toolTimeoutMs: 900_000,
+      responseTtlMs: 604_800_000,
+    },
+    {
+      supervisor: {
+        health: () => true,
+        ready: () => true,
+        start: async () => host,
+        stop: async () => undefined,
+      },
+    },
+  );
+
+  try {
+    await service.host;
+    await vi.waitFor(() => expect(accountRead).toHaveBeenCalledOnce());
+
+    expect(await probe(dataPort, "/readyz")).toBe(200);
+    const checkingState = await fetch(
+      `http://127.0.0.1:${adminPort}/api/state`,
+    );
+    expect(checkingState.status).toBe(200);
+    expect(await checkingState.json()).toMatchObject({
+      state: { type: "checking" },
+    });
+    const checkingModels = await fetch(
+      `http://127.0.0.1:${dataPort}/v1/models`,
+      {
+        headers: { authorization: `Bearer ${"b".repeat(32)}` },
+      },
+    );
+    expect(checkingModels.status).toBe(503);
+    expect(await checkingModels.json()).toMatchObject({
+      error: { code: "authentication_required" },
+    });
+    const checkingMetrics = await fetch(
+      `http://127.0.0.1:${dataPort}/metrics`,
+      {
+        headers: { authorization: `Bearer ${"m".repeat(32)}` },
+      },
+    );
+    expect(checkingMetrics.status).toBe(200);
+    expect(await checkingMetrics.text()).toContain("proxy_auth_ready 0");
+
+    resolveAccountRead(fakeAccountResponse({ account: null }));
+    await vi.waitFor(async () => {
+      const state = await fetch(`http://127.0.0.1:${adminPort}/api/state`);
+      expect(await state.json()).toMatchObject({
+        state: { type: "signed_out" },
+      });
+    });
+
+    expect(await probe(dataPort, "/readyz")).toBe(200);
+    expect((await fetch(`http://127.0.0.1:${adminPort}/`)).status).toBe(200);
+    const signedOutModels = await fetch(
+      `http://127.0.0.1:${dataPort}/v1/models`,
+      { headers: { authorization: `Bearer ${"b".repeat(32)}` } },
+    );
+    expect(signedOutModels.status).toBe(503);
+    expect(await signedOutModels.json()).toMatchObject({
+      error: { code: "authentication_required" },
+    });
+  } finally {
+    await service.close();
+  }
+});
+
+it("resyncs account and re-subscribes events on supervisor recovery without readiness polling", async () => {
+  const dataPort = await availablePort();
+  let generation = 1;
+  let readyListener: ((generation: number) => void) | undefined;
+  const unsubscribeReady = vi.fn();
+  const gen1Events = new EventQueue();
+  const gen2Events = new EventQueue();
+  const accountRead = vi.fn(async () =>
+    fakeAccountResponse({
+      account: {
+        type: "chatgpt",
+        email: `gen${generation}@example.com`,
+        planType: "plus",
+        workspaceName: null,
+      },
+    }),
+  );
+  const events = vi.fn(() => (generation === 1 ? gen1Events : gen2Events));
+  const modelList = vi.fn(async () => fakeModelListResponse());
+  const host = {
+    get generation() {
+      return generation;
+    },
+    accountRead,
+    events,
+    modelList,
+  } as unknown as CodexHost;
+  const service = await start(
+    {
+      dataHost: "0.0.0.0",
+      dataPort,
+      adminHost: "127.0.0.1",
+      adminPort: 0,
+      dataDir: testDataDir,
+      codexHome: join(testDataDir, "codex"),
+      codexBin: "codex",
+      proxyToken: "b".repeat(32),
+      metricsToken: "m".repeat(32),
+      maxActiveTurns: 4,
+      queueCapacity: 32,
+      turnTimeoutMs: 600_000,
+      toolTimeoutMs: 900_000,
+      responseTtlMs: 604_800_000,
+    },
+    {
+      supervisor: {
+        health: () => true,
+        ready: () => true,
+        onReady: vi.fn((listener) => {
+          readyListener = listener;
+          return unsubscribeReady;
+        }),
+        start: async () => host,
+        stop: async () => undefined,
+      },
+    },
+  );
+
+  try {
+    await service.host;
+    await vi.waitFor(() => expect(accountRead).toHaveBeenCalledTimes(1));
+    await nextTurn();
+
+    gen1Events.fail(new Error("generation 1 crashed"));
+    await nextTurn();
+
+    generation = 2;
+    readyListener?.(2);
+    await vi.waitFor(() => expect(accountRead).toHaveBeenCalledTimes(2));
+    await nextTurn();
+
+    expect(events).toHaveBeenCalledTimes(2);
+    const models = await fetch(`http://127.0.0.1:${dataPort}/v1/models`, {
+      headers: { authorization: `Bearer ${"b".repeat(32)}` },
+    });
+    expect(models.status).toBe(200);
+
+    gen2Events.push(
+      {
+        method: "account/updated",
+        params: { authMode: "chatgpt", planType: "pro", reason: null },
+      },
+      2,
+    );
+    await vi.waitFor(() => expect(accountRead).toHaveBeenCalledTimes(3));
+
+    await service.close();
+    expect(unsubscribeReady).toHaveBeenCalledOnce();
+
+    generation = 3;
+    readyListener?.(3);
+    await nextTurn();
+    expect(accountRead).toHaveBeenCalledTimes(3);
   } finally {
     await service.close();
   }

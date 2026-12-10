@@ -78,22 +78,35 @@ async function startProxyChild(dataDir: string, codexBin: string) {
     childError += chunk.toString();
   });
   const origin = `http://127.0.0.1:${dataPort}`;
+  const metricsHeaders = { authorization: `Bearer ${"m".repeat(32)}` };
+  const isReady = async (): Promise<boolean> => {
+    try {
+      const ready = await fetch(`${origin}/readyz`);
+      if (!ready.ok) return false;
+      const metrics = await fetch(`${origin}/metrics`, {
+        headers: metricsHeaders,
+      });
+      return metrics.ok && /^proxy_auth_ready 1$/m.test(await metrics.text());
+    } catch {
+      return false;
+    }
+  };
   const deadline = Date.now() + 15_000;
   try {
+    let ready = false;
     while (Date.now() < deadline) {
       if (child.exitCode !== null) {
         throw new Error(
           `Proxy child exited during startup (${child.exitCode}): ${childError.slice(-500)}`,
         );
       }
-      try {
-        if ((await fetch(`${origin}/readyz`)).ok) break;
-      } catch {
-        // Child is still starting.
+      if (await isReady()) {
+        ready = true;
+        break;
       }
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
-    if (!(await fetch(`${origin}/readyz`).catch(() => undefined))?.ok) {
+    if (!ready && !(await isReady())) {
       throw new Error("Proxy child did not become ready");
     }
     if (child.pid === undefined) throw new Error("Proxy child has no PID");

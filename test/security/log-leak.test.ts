@@ -11,5 +11,5 @@ describe("secret-free process logs", () => {
     for (const sentinel of result.upstreamSentinels) {
       expect(result.logs).not.toContain(sentinel);
     }
-  });
+  }, 30_000);
 });

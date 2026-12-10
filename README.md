@@ -62,7 +62,7 @@ The example Secret is intentionally invalid and excluded from Kustomize. Never c
 - Codex 0.146.0 raw-event limitation: cold `thread/resume` and `thread/fork` disable raw events, so those paths cannot return `reasoning.encrypted_content`. Normal stateless history replay starts a raw-enabled thread and is unaffected.
 - Rollback: restore the previous immutable image digest and apply it. Database migrations must remain compatible with the restored release.
 - Logout: use the loopback admin page. Device login, refresh, and logout are delegated to App Server; the proxy does not parse credential files.
-- Probes: `/healthz` reports terminal supervisor health; `/readyz` additionally requires App Server and account readiness and is removed during drain/recovery.
+- Probes: `/healthz` reports terminal supervisor health and non-draining state; `/readyz` requires App Server initialization and non-draining state (removed during drain/recovery) and stays ready while signed out so admin login remains reachable through Kubernetes Services, while `/v1/*` returns `503 authentication_required` and `/metrics` reports `proxy_auth_ready`.
 - Metrics: scrape `/metrics` on port 8080 with `Authorization: Bearer <METRICS_TOKEN>` from the allowed monitoring workload.
 - Backups: treat PVC backups as credentials. Stop or quiesce the pod, take an encrypted snapshot of `/data`, restrict restore access, and test restore procedures.
 - Egress: plain NetworkPolicy cannot select hostnames. Replace broad TCP 443 fallback with an FQDN-aware CNI policy or controlled HTTPS egress proxy where destination enforcement is required.

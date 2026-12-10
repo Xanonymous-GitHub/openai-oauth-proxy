@@ -280,6 +280,65 @@ describe("CodexSupervisor", () => {
     unsubscribe();
   });
 
+  it("notifies onReady listeners on each initialized generation, isolates errors, and supports unsubscribe", async () => {
+    const first = fakeChild();
+    const second = fakeChild();
+    const third = fakeChild();
+    const supervisor = createSupervisor({
+      config,
+      childFactory: factoryFor([first, second, third]),
+      clock,
+      random: () => 0,
+    });
+    const events: Array<{ generation: number; ready: boolean }> = [];
+    supervisor.onReady(() => {
+      throw new Error("observer failure");
+    });
+    const unsubscribe = supervisor.onReady((generation) => {
+      events.push({ generation, ready: supervisor.ready() });
+    });
+
+    await makeReady(supervisor, first);
+    first.crash();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await makeReady(supervisor, second);
+    unsubscribe();
+    second.crash();
+    await vi.advanceTimersByTimeAsync(2_000);
+    await makeReady(supervisor, third);
+
+    expect(events).toEqual([
+      { generation: 1, ready: true },
+      { generation: 2, ready: true },
+    ]);
+  });
+
+  it("halts onReady dispatch and clears the stability timer when a listener stops the supervisor", async () => {
+    const first = fakeChild();
+    const supervisor = createSupervisor({
+      config,
+      childFactory: factoryFor([first]),
+      clock,
+      random: () => 0,
+    });
+    const seen: number[] = [];
+    const later = vi.fn();
+    let stopPromise: Promise<void> | undefined;
+    supervisor.onReady((generation) => {
+      seen.push(generation);
+      stopPromise = supervisor.stop();
+    });
+    supervisor.onReady(later);
+
+    await makeReady(supervisor, first);
+    await stopPromise;
+
+    expect(seen).toEqual([1]);
+    expect(later).not.toHaveBeenCalled();
+    expect(supervisor.ready()).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("uses five deterministic recovery delays before becoming unhealthy", async () => {
     const first = fakeChild();
     const spawnTimes: number[] = [];

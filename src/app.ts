@@ -198,7 +198,7 @@ export function createDataApp(deps: DataAppDependencies) {
       : context.body(null, 500),
   );
   app.get("/readyz", (context) =>
-    deps.ready() && deps.accountReady() && !deps.draining()
+    deps.ready() && !deps.draining()
       ? context.body(null, 200)
       : context.body(null, 503),
   );
