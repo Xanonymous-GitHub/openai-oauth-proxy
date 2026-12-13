@@ -108,6 +108,9 @@
             "name": {
               "type": "string"
             },
+            "outputSchema": {
+              "description": "JSON Schema for the `structuredContent` payload. Supply this for tools that return `structuredContent` on success and `errorMessage` on failure in Code Mode."
+            },
             "type": {
               "enum": [
                 "function"
@@ -140,6 +143,9 @@
             "inputSchema": true,
             "name": {
               "type": "string"
+            },
+            "outputSchema": {
+              "description": "JSON Schema for the `structuredContent` payload. Supply this for tools that return `structuredContent` on success and `errorMessage` on failure in Code Mode."
             },
             "type": {
               "enum": [
@@ -524,6 +530,13 @@
         }
       ],
       "description": "Optional client-supplied analytics source classification for this thread."
+    },
+    "useSearchMcp": {
+      "description": "Select MCP with true or native web search with false. If Apps is unavailable or managed settings require standalone search, Core uses native routing, including its existing hosted fallback. Omit to use existing routing.",
+      "type": [
+        "boolean",
+        "null"
+      ]
     }
   },
   "title": "ThreadStartParams",

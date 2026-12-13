@@ -3,8 +3,26 @@
   "definitions": {
     "AccountVoiceOption": {
       "properties": {
+        "accent": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "name": {
           "type": "string"
+        },
+        "previewUrl": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "voice": {
           "type": "string"
