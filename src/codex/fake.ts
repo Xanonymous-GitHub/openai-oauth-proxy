@@ -122,6 +122,7 @@ export function fakeThreadStartResponse(
 export function fakeTurn(overrides: Partial<Turn> = {}): Turn {
   return {
     id: "turn-1",
+    clientTurnId: null,
     rootTurnId: null,
     items: [],
     itemsView: "full",

@@ -45,8 +45,7 @@ export interface ReasoningSummaryItem {
 }
 
 export type TurnOutputItem =
-  | { type: "reasoning"; id: string }
-  | { type: "message" };
+  { type: "reasoning"; id: string } | { type: "message" };
 
 export interface TurnResult {
   threadId: string;

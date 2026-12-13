@@ -70,7 +70,7 @@ The example Secret is intentionally invalid and excluded from Kustomize. Never c
 
 ## Verification
 
-The offline gate uses Node 26, the latest Bun release, Codex 0.175.0, the official OpenAI JavaScript client, and a real fixture-provider App Server. It runs without Docker or external third-party client binaries.
+The offline gate uses Node 26, the latest Bun release, Codex 0.177.4, the official OpenAI JavaScript client, and a real fixture-provider App Server. It runs without Docker or external third-party client binaries.
 
 Run `bun install --frozen-lockfile`, `bun run protocol:check`, `bun run deps:check`, and `bun run check`. Kubernetes manifest rendering (`kubectl kustomize deploy/base`) and container image builds are verified separately.
 
