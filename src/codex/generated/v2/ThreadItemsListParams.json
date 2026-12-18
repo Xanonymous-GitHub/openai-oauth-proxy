@@ -70,6 +70,10 @@
       ],
       "description": "Opaque continuation cursor or an exclusive item anchor in the requested visible turn. An item anchor requires a non-empty `turnId`; ascending (the default) returns items after it, and descending returns items before it. Continue with the returned string cursor."
     },
+    "deferImages": {
+      "description": "Replace eligible inline images on this page with references. Defaults to false.",
+      "type": "boolean"
+    },
     "deferOutput": {
       "anyOf": [
         {

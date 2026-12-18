@@ -14,6 +14,11 @@
             "$ref": "#/definitions/AccountSession"
           },
           "type": "array"
+        },
+        "supportsChatgptAccountSwitching": {
+          "default": false,
+          "description": "Older servers only support selecting workspaces within the active login.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -102,11 +107,25 @@
         "accountId": {
           "type": "string"
         },
+        "canAccessWithSession": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "imageUrl": {
           "type": [
             "string",
             "null"
           ]
+        },
+        "isDeactivated": {
+          "default": false,
+          "type": "boolean"
+        },
+        "isFedrampCompliantWorkspace": {
+          "default": false,
+          "type": "boolean"
         },
         "kind": {
           "anyOf": [

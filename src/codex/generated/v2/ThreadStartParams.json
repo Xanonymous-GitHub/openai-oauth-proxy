@@ -413,6 +413,10 @@
       ],
       "description": "Persisted thread history contract to use for this new thread."
     },
+    "isolatedDynamicTools": {
+      "description": "Start a fresh ephemeral thread without inherited instructions, MCP or built-in tools.",
+      "type": "boolean"
+    },
     "mockExperimentalField": {
       "description": "Test-only experimental field used to validate experimental gating and schema filtering behavior in a stable way.",
       "type": [

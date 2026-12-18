@@ -42,6 +42,10 @@
         "null"
       ]
     },
+    "deferImages": {
+      "description": "Replace inline images in paginated turn summaries with references. Defaults to false.",
+      "type": "boolean"
+    },
     "itemsView": {
       "anyOf": [
         {

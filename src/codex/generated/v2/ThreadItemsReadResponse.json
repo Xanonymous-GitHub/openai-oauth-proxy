@@ -442,6 +442,41 @@
       ],
       "type": "string"
     },
+    "DeferredImageInput": {
+      "oneOf": [
+        {
+          "properties": {
+            "detail": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/ImageDetail"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "imageRef": {
+              "$ref": "#/definitions/ThreadImageRef"
+            },
+            "type": {
+              "enum": [
+                "image"
+              ],
+              "title": "ImageDeferredImageInputType",
+              "type": "string"
+            }
+          },
+          "required": [
+            "imageRef",
+            "type"
+          ],
+          "title": "ImageDeferredImageInput",
+          "type": "object"
+        }
+      ]
+    },
     "DynamicToolCallOutputContentItem": {
       "oneOf": [
         {
@@ -1061,6 +1096,51 @@
       },
       "required": [
         "byteRange"
+      ],
+      "type": "object"
+    },
+    "ThreadImageRef": {
+      "properties": {
+        "height": {
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "index": {
+          "description": "Position in the full user content array, or zero for a generated image.",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "itemId": {
+          "type": "string"
+        },
+        "sourceKey": {
+          "description": "Client message ID and zero-based image attachment position, if available.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "turnId": {
+          "type": "string"
+        },
+        "width": {
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "index",
+        "itemId",
+        "turnId"
       ],
       "type": "object"
     },
@@ -2022,7 +2102,7 @@
       },
       "type": "object"
     },
-    "ThreadItemEntry": {
+    "ThreadListEntry": {
       "properties": {
         "completedAtMs": {
           "description": "Unix timestamp (milliseconds) when the item completed, if recorded by the producer.",
@@ -2033,7 +2113,7 @@
           ]
         },
         "item": {
-          "$ref": "#/definitions/ThreadItem"
+          "$ref": "#/definitions/ThreadListItem"
         },
         "outputDeferred": {
           "description": "The saved output was omitted. Fetch the complete item with `thread/items/read`.",
@@ -2057,6 +2137,159 @@
         "turnId"
       ],
       "type": "object"
+    },
+    "ThreadListInput": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/UserInput"
+        },
+        {
+          "$ref": "#/definitions/DeferredImageInput"
+        }
+      ]
+    },
+    "ThreadListItem": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/ThreadItem"
+        },
+        {
+          "description": "A thread item and its recorded lifecycle times. The payload stays flat on the wire.",
+          "oneOf": [
+            {
+              "properties": {
+                "clientId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "content": {
+                  "items": {
+                    "$ref": "#/definitions/ThreadListInput"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "enum": [
+                    "userMessage"
+                  ],
+                  "title": "UserMessageThreadListItemType",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "content",
+                "id",
+                "type"
+              ],
+              "title": "UserMessageThreadListItem",
+              "type": "object"
+            },
+            {
+              "properties": {
+                "failure": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/ImageGenerationFailure"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "generationId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "imageMetadata": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "imageRef": {
+                  "$ref": "#/definitions/ThreadImageRef"
+                },
+                "inputImages": {
+                  "items": {
+                    "$ref": "#/definitions/ImageGenerationInputImage"
+                  },
+                  "type": "array"
+                },
+                "revisedPrompt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "savedPath": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/AbsolutePathBuf"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "type": "string"
+                },
+                "transparentBackground": {
+                  "default": null,
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "type": {
+                  "enum": [
+                    "imageGeneration"
+                  ],
+                  "title": "ImageGenerationThreadListItemType",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "imageRef",
+                "status",
+                "type"
+              ],
+              "title": "ImageGenerationThreadListItem",
+              "type": "object"
+            }
+          ],
+          "properties": {
+            "completedAtMs": {
+              "default": null,
+              "description": "Unix timestamp in milliseconds when the item completed, if recorded.",
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "startedAtMs": {
+              "default": null,
+              "description": "Unix timestamp in milliseconds when the item started, if recorded.",
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        }
+      ]
     },
     "TrustedContacts": {
       "enum": [
@@ -2397,7 +2630,7 @@
   "properties": {
     "data": {
       "items": {
-        "$ref": "#/definitions/ThreadItemEntry"
+        "$ref": "#/definitions/ThreadListEntry"
       },
       "type": "array"
     }

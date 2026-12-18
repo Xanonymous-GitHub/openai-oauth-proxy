@@ -10,7 +10,7 @@
       "type": "boolean"
     },
     "sessionId": {
-      "description": "Opaque active-login identifier returned by accountSession/list.",
+      "description": "Opaque saved-login identifier returned by accountSession/list.",
       "type": "string"
     }
   },
