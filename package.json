@@ -28,7 +28,7 @@
     "@biomejs/biome": "2.6.11",
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
-    "@tabler/icons-react": "3.59.0",
+    "@tabler/icons-react": "3.63.0",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
