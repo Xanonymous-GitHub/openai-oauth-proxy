@@ -730,6 +730,13 @@
             "null"
           ]
         },
+        "excludeOrigins": {
+          "description": "Return an empty `origins` map when only the configuration values are needed.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "includeLayers": {
           "type": "boolean"
         }
@@ -967,6 +974,21 @@
       ],
       "type": "string"
     },
+    "DismissOrganizationMessageParams": {
+      "properties": {
+        "messageId": {
+          "type": "string"
+        },
+        "scopeId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "messageId",
+        "scopeId"
+      ],
+      "type": "object"
+    },
     "DynamicToolNamespaceTool": {
       "oneOf": [
         {
@@ -1175,6 +1197,13 @@
     },
     "ExperimentalFeatureListParams": {
       "properties": {
+        "compact": {
+          "description": "Return this page in `states` instead of `data`, keeping any display text.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "cursor": {
           "description": "Opaque pagination cursor returned by a previous call.",
           "type": [
@@ -1190,6 +1219,17 @@
             "integer",
             "null"
           ]
+        },
+        "names": {
+          "description": "Restrict the catalog to these names before pagination. Unknown names are ignored.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ],
+          "uniqueItems": true
         },
         "threadId": {
           "description": "Optional loaded thread id. Pass this when showing feature state for an existing thread so enablement is computed from that thread's refreshed config, including project-local config for the thread's cwd.",
@@ -1459,6 +1499,22 @@
       ],
       "type": "string"
     },
+    "FeedbackModelRequestShare": {
+      "properties": {
+        "chatgptAccountId": {
+          "type": "string"
+        },
+        "userId": {
+          "description": "The user and workspace from account/read when the customer opened feedback.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chatgptAccountId",
+        "userId"
+      ],
+      "type": "object"
+    },
     "FeedbackSaveParams": {
       "properties": {
         "classification": {
@@ -1528,6 +1584,17 @@
         },
         "includeLogs": {
           "type": "boolean"
+        },
+        "modelRequestShare": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/FeedbackModelRequestShare"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Direct CLI /feedback submission requesting access to available model requests and responses through tags.turn_id in threadId. Sharing is best effort and requires includeLogs to be true and the thread to be loaded. tags.turn_id must be the UUID of a turn that is running or in the available recent history."
         },
         "reason": {
           "type": [
@@ -1931,6 +1998,15 @@
           "type": "object"
         }
       ]
+    },
+    "FunctionCallOutputKind": {
+      "description": "How the sender classifies a tool output for display. This grants no authority.",
+      "enum": [
+        "toolResult",
+        "delegation",
+        "automation"
+      ],
+      "type": "string"
     },
     "FuzzyFileSearchParams": {
       "properties": {
@@ -8246,7 +8322,7 @@
           ]
         },
         "daybreakProgramPropagationEnrolled": {
-          "description": "False opts this new root out of Daybreak propagation unless managed policy requires it. Omitted, null, or true uses the configured enrollment rule.",
+          "description": "Ignored for compatibility with older clients. The configured propagation setting applies.",
           "type": [
             "boolean",
             "null"
@@ -8991,6 +9067,17 @@
     },
     "TurnToolOutput": {
       "properties": {
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/FunctionCallOutputKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Delegation and automation prompts require string output. Only an opening prompt can appear in a turn summary. Omit or pass null for legacy detection."
+        },
         "name": {
           "type": "string"
         },
@@ -13494,6 +13581,30 @@
         "method"
       ],
       "title": "Account/workspaceMessages/readRequest",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "enum": [
+            "account/organizationMessages/dismiss"
+          ],
+          "title": "Account/organizationMessages/dismissRequestMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/DismissOrganizationMessageParams"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "title": "Account/organizationMessages/dismissRequest",
       "type": "object"
     },
     {
