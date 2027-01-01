@@ -82,6 +82,7 @@ export function validateCapturedFrames(frames: CapturedFrames): string[] {
       int32: true,
       int64: true,
       uint: true,
+      uint8: true,
       uint16: true,
       uint32: true,
       uint64: true,

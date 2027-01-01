@@ -551,6 +551,7 @@ describe("TurnRunner", () => {
                 moderation: null,
                 delivery: null,
                 questions: null,
+                fileEnvironment: null,
               },
             ],
           }),

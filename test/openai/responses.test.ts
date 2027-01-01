@@ -441,6 +441,7 @@ function createToolFixture(
           moderation: null,
           delivery: null,
           questions: null,
+          fileEnvironment: null,
         },
       },
     });
@@ -2730,6 +2731,7 @@ describe("POST /v1/responses", () => {
             moderation: null,
             delivery: null,
             questions: null,
+            fileEnvironment: null,
           },
         },
       });
